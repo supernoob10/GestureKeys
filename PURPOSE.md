@@ -6,15 +6,15 @@
 
 ## The Problem
 
-[What silly, unusual, or amusing problem are you trying to solve?]
+Normal keyboards stay completely still and wait neatly for your fingers. Where is the adventure if the keys never run away from you?
 
 ## Intended User
 
-[Who would use your application? Be specific.]
+Friends daring each other, streamers, and casual gamers or developers who want a hilarious webcam finger-controlled typing challenge.
 
 ## Why Are We Building This?
 
-[Why did your team choose this problem? What do you hope to achieve by building this project?]
+To turn spelling simple words into pure comedic chaos using webcam fingertip tracking mapped across the screen and a keyboard that shuffles every key after every click.
 
 ---
 
@@ -22,6 +22,6 @@
 
 >Write your answers as one short, coherent statement below. Keep the entire statement under 150 words.
 
-[Write your project purpose here.]
+Normal keyboards stay still and obey your fingers—far too predictable. GestureKeys is a playful fullscreen app for friends, streamers, and anyone up for a ridiculous reflex test. Point a single finger at your webcam to steer the mouse cursor across the screen and hold steady over any key to click—only for all 26 letters to shuffle positions after every single click. We built it to turn spelling everyday words into hilarious, touch-free chaos.
 
-**Word Count:** [Number of words]
+**Word Count:** 77
