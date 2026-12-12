@@ -8,8 +8,10 @@ Python 3.10+
 
 | Library | Version | Purpose |
 |---------|---------|---------|
-| flask | 3.1.3 | Web layer for the starter app |
+| flask | 3.1.3 | Optional web companion (`--web`) |
 | pytest | 9.1.1 | Testing |
+| opencv-python | 4.14.0.94 | Webcam capture & fingertip detection |
+| pyautogui | 0.9.54 | OS mouse cursor control |
 
 All pins live in `requirements.txt`. Add new dependencies there, pinned to
 exact versions, and say why they were added.

@@ -12,34 +12,31 @@ import argparse
 
 from flask import Flask, jsonify, render_template_string, request
 
-from .logic import Config, summarize_checkins, verdict_for
+from .logic import Config, process_key_input, summarize_chaos
 
 PAGE = """<!doctype html>
-<html><head><title>Mood Check</title>
-<style>body{font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem}
-button{padding:.5rem 1rem}output{margin-left:1rem;font-weight:bold}</style>
+<html><head><title>Chaos Keyboard Typer</title>
+<style>body{font-family:system-ui;max-width:36rem;margin:3rem auto;padding:0 1rem}
+textarea{width:100%;height:10rem;font-family:monospace;font-size:1rem;padding:.5rem}</style>
 </head><body>
-<h1>Mood Check</h1>
-<p>Rate your day 0–10, see the verdict. Replace this page with your app.</p>
-<form id="f">
-  <input name="score" type="number" min="0" max="10" step="0.5" value="7" required>
-  <button>Check</button><output id="v"></output>
-</form>
+<h1>Chaos Keyboard Typer</h1>
+<p>Web companion. For the desktop window interface, run <code>python -m app.window</code>.</p>
+<textarea id="box" placeholder="Type here..."></textarea>
 <p id="stats"></p>
 <script>
-const scores = [];
-document.getElementById('f').onsubmit = async (e) => {
+const box = document.getElementById('box');
+box.addEventListener('keydown', async (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+  if (!/[a-zA-Z]/.test(e.key)) return;
   e.preventDefault();
-  const score = parseFloat(new FormData(e.target).get('score'));
-  const r = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({score})});
+  const r = await fetch('/api/chaos', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({char: e.key})});
   const j = await r.json();
-  scores.push(score);
-  document.getElementById('v').textContent = j.verdict;
+  box.setRangeText(j.output, box.selectionStart, box.selectionEnd, 'end');
   const s = await (await fetch('/api/stats')).json();
   document.getElementById('stats').textContent =
-    s.count ? `check-ins: ${s.count}, average: ${s.average} (${s.verdict})` : '';
-};
+    `Typed: ${s.total_chars}, Scrambled: ${s.scrambled_chars} (${s.chaos_percent}%)`;
+});
 </script>
 </body></html>"""
 
@@ -48,43 +45,47 @@ def create_app(config: Config | None = None) -> Flask:
     """Application factory. Tests use this; ``main`` below wires the server."""
     app = Flask(__name__)
     cfg = config or Config()
-    scores: list[float] = []
+    counts = {"total": 0, "scrambled": 0}
 
     @app.get("/")
     def index():
         return render_template_string(PAGE)
 
-    @app.post("/api/check")
-    def check():
+    @app.post("/api/chaos")
+    def chaos():
         data = request.get_json(silent=True) or {}
-        try:
-            score = float(data["score"])
-        except (KeyError, TypeError, ValueError):
-            return jsonify({"error": "score must be a number"}), 400
-        if not 0 <= score <= 10:
-            return jsonify({"error": "score must be between 0 and 10"}), 400
-        scores.append(score)
-        return jsonify({"score": score, "verdict": verdict_for(score, cfg)})
+        ch = data.get("char")
+        if not isinstance(ch, str) or len(ch) != 1:
+            return jsonify({"error": "char must be a single character"}), 400
+        out, was_scrambled = process_key_input(ch, chaos_enabled=cfg.chaos_enabled, config=cfg)
+        counts["total"] += 1
+        if was_scrambled:
+            counts["scrambled"] += 1
+        return jsonify({"input": ch, "output": out, "scrambled": was_scrambled})
 
     @app.get("/api/stats")
     def stats():
-        return jsonify(summarize_checkins(scores, cfg))
+        return jsonify(summarize_chaos(counts["total"], counts["scrambled"]))
 
     return app
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Mini-hackathon starter app")
+    parser = argparse.ArgumentParser(description="Chaos Keyboard Typer")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5000)
+    parser.add_argument("--web", action="store_true", help="Run the Flask web companion instead of the desktop window")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
-    # Never bind 0.0.0.0 by default: this is a hackathon prototype, not a
-    # service. Exposing it would share whatever it does with the network.
-    create_app().run(host=args.host, port=args.port, debug=True)
+    if args.web:
+        create_app().run(host=args.host, port=args.port, debug=True)
+    else:
+        from .window import launch_window
+
+        launch_window()
 
 
 if __name__ == "__main__":

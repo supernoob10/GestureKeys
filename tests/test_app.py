@@ -1,4 +1,4 @@
-"""Tests for app.logic and the Flask routes. No server, no browser needed.
+"""Tests for Finger-Track Chaos Keyboard Challenge logic, window, and Flask companion.
 
 Run from the repository root:
 
@@ -7,41 +7,261 @@ Run from the repository root:
 
 from __future__ import annotations
 
+import random
+import string
+import tkinter as tk
+
+import cv2
+import numpy as np
 import pytest
 
-from app.logic import Config, summarize_checkins, verdict_for
+from app.finger_mouse import detect_fingertip
+from app.logic import (
+    QWERTY_LETTERS,
+    Config,
+    camera_tracking_bounds,
+    check_word_progress,
+    describe_finger_indicator,
+    hit_test_rect,
+    map_finger_to_screen,
+    process_key_input,
+    randomize_char,
+    shuffle_keyboard_keys,
+    smooth_cursor,
+    summarize_chaos,
+    update_dwell_click_detector,
+)
 from app.main import create_app
+from app.window import ChaosWindow, frame_to_ppm_bytes
 
 
-# ---- logic.py ----
+# ---- AC-01: Camera-Dimension Finger-to-Screen Mapping ----
 
-def test_verdict_bands():
-    assert verdict_for(9.0) == "great"
-    assert verdict_for(7.0) == "great"
-    assert verdict_for(5.5) == "okay"
-    assert verdict_for(4.0) == "okay"
-    assert verdict_for(2.0) == "rough"
+def test_ac01_camera_dimension_finger_mapping():
+    cfg = Config(finger_margin_x=0.10, finger_margin_y=0.10)
+    assert camera_tracking_bounds(640, 480, cfg) == (64, 48, 576, 432)
 
+    assert map_finger_to_screen(64, 48, 640, 480, 1920, 1080, cfg) == (0, 0)
+    cx, cy = map_finger_to_screen(320, 240, 640, 480, 1920, 1080, cfg)
+    assert (cx, cy) in ((960, 540), (959, 539))
+    assert map_finger_to_screen(576, 432, 640, 480, 1920, 1080, cfg) == (1919, 1079)
 
-def test_custom_thresholds():
-    cfg = Config(great_min=9.0, okay_min=8.0)
-    assert verdict_for(8.5, cfg) == "okay"
-
-
-def test_empty_checkins():
-    assert summarize_checkins([]) == {"count": 0, "average": None, "verdict": None, "recent": []}
+    zero_cfg = Config(finger_margin_x=0.0, finger_margin_y=0.0)
+    assert map_finger_to_screen(0, 0, 1280, 720, 1920, 1080, zero_cfg) == (0, 0)
+    assert map_finger_to_screen(1280, 720, 1280, 720, 1920, 1080, zero_cfg) == (1919, 1079)
 
 
-def test_summary_averages_recent_window():
-    cfg = Config(stats_window=3)
-    stats = summarize_checkins([1.0, 5.0, 9.0, 10.0], cfg)
-    assert stats["count"] == 4
-    assert stats["average"] == 8.0  # mean of the last 3: 5, 9, 10
-    assert stats["verdict"] == "great"
-    assert stats["recent"] == [5.0, 9.0, 10.0]
+def test_ac01_detect_fingertip_on_synthetic_hand():
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    skin_bgr = (120, 155, 210)
+    cv2.rectangle(frame, (280, 220), (360, 360), skin_bgr, -1)
+    cv2.rectangle(frame, (310, 90), (332, 230), skin_bgr, -1)
+
+    reading = detect_fingertip(frame, face_cascade=None, min_hand_area=500)
+    assert reading is not None
+    tip_x, tip_y = reading.tip_px
+    assert 305 <= tip_x <= 337
+    assert 85 <= tip_y <= 105
 
 
-# ---- main.py (Flask test client — still no real server) ----
+# ---- AC-02: Finger Hold-to-Click Detection ----
+
+def test_ac02_dwell_click_triggers_and_cools_down():
+    cfg = Config(finger_dwell_frames=3, finger_dwell_radius_px=25, finger_cooldown_frames=4)
+    anchor, hold, cooldown = None, 0, 0
+
+    for expected_hold in (1, 2):
+        clicked, anchor, hold, cooldown = update_dwell_click_detector(
+            (500, 400), anchor, hold, cooldown, cfg
+        )
+        assert clicked is False
+        assert hold == expected_hold
+
+    clicked, anchor, hold, cooldown = update_dwell_click_detector(
+        (508, 405), anchor, hold, cooldown, cfg
+    )
+    assert clicked is True
+    assert hold == 0
+    assert cooldown == 4
+
+    clicked, anchor, hold, cooldown = update_dwell_click_detector(
+        (508, 405), anchor, hold, cooldown, cfg
+    )
+    assert clicked is False
+    assert cooldown == 3
+
+    clicked, anchor, hold, cooldown = update_dwell_click_detector(
+        (800, 700), (500, 400), 2, 0, cfg
+    )
+    assert clicked is False
+    assert anchor == (800, 700)
+    assert hold == 1
+
+
+# ---- AC-03: Shuffle Keyboard Keys on Every Click ----
+
+def test_ac03_keyboard_shuffles_on_click():
+    shuffled = shuffle_keyboard_keys(QWERTY_LETTERS, rng=random.Random(7))
+    assert set(shuffled) == set(QWERTY_LETTERS)
+    assert shuffled != list(QWERTY_LETTERS)
+
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("Tk display not available in headless environment")
+
+    root.withdraw()
+    try:
+        win = ChaosWindow(root, rng=random.Random(7))
+        assert win.is_fullscreen is True
+        initial_order = list(win.key_order)
+        first_letter = initial_order[0]
+        win.on_key_click(0)
+
+        assert win.typed_text == first_letter
+        assert win.click_count == 1
+        assert win.key_order != initial_order
+
+        win.clear_text()
+        assert win.typed_text == ""
+        assert win.click_count == 0
+    finally:
+        root.destroy()
+
+
+# ---- AC-04: Word Challenge Tracking ----
+
+def test_ac04_word_challenge_progress():
+    partial = check_word_progress("CH", "CHAOS")
+    assert partial["matched_prefix"] == 2
+    assert partial["completed"] is False
+
+    done = check_word_progress("chaos", "CHAOS")
+    assert done["matched_prefix"] == 5
+    assert done["completed"] is True
+
+
+def test_ac04_word_completed_not_double_counted():
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("Tk display not available in headless environment")
+
+    root.withdraw()
+    try:
+        win = ChaosWindow(root, config=Config(chaos_enabled=False), fullscreen=False)
+        win.chaos_enabled.set(False)
+        for ch in "CHAOS":
+            idx = win.key_order.index(ch)
+            win.on_key_click(idx)
+        assert win.words_completed == 1
+
+        win.on_key_click(win.key_order.index("A"))
+        win.on_backspace_click()
+        assert win.typed_text == "CHAOS"
+        assert win.words_completed == 1
+    finally:
+        root.destroy()
+
+
+# ---- AC-05: Finger Click Indicator & Integrated Side Camera ----
+
+def test_ac05_finger_indicator_states():
+    cfg = Config(finger_dwell_frames=10, finger_cooldown_frames=6)
+
+    missing = describe_finger_indicator(False, 0, 0, False, cfg)
+    assert missing["state"] == "MISSING"
+    assert missing["progress"] == 0.0
+
+    tracking = describe_finger_indicator(True, 1, 0, False, cfg)
+    assert tracking["state"] == "TRACKING"
+    assert tracking["progress"] == 0.0
+
+    holding = describe_finger_indicator(True, 5, 0, False, cfg)
+    assert holding["state"] == "HOLDING"
+    assert holding["progress"] == pytest.approx(0.5)
+    assert "5/10" in str(holding["label"])
+
+    clicked = describe_finger_indicator(True, 0, 6, True, cfg)
+    assert clicked["state"] == "CLICKED"
+    assert clicked["progress"] == 1.0
+    assert clicked["label"] == "FINGER CLICK!"
+
+    cooldown = describe_finger_indicator(True, 0, 4, False, cfg)
+    assert cooldown["state"] == "COOLDOWN"
+    assert cooldown["cooldown_left"] == 4
+
+
+def test_ac05_window_indicator_embedded_camera_and_hit_test():
+    assert hit_test_rect(15, 15, [(0, 0, 10, 10), (10, 10, 20, 20)]) == 1
+    assert hit_test_rect(50, 50, [(0, 0, 10, 10)]) is None
+
+    dummy_frame = np.zeros((240, 320, 3), dtype=np.uint8)
+    ppm = frame_to_ppm_bytes(dummy_frame, max_width=160, max_height=120)
+    assert ppm.startswith(b"P6 160 120 255\n")
+
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("Tk display not available in headless environment")
+
+    root.withdraw()
+    try:
+        win = ChaosWindow(root, rng=random.Random(7), fullscreen=False)
+        cfg = Config(finger_dwell_frames=10)
+
+        win.update_camera_preview(dummy_frame)
+        assert win._camera_photo is not None
+
+        win.update_focus_telemetry((320, 240), (640, 480), (960, 540), (960, 540), 1920, 1080)
+        assert "(320, 240)" in win.camera_coords_var.get()
+        assert "(960, 540)" in win.focus_coords_var.get()
+        assert "(960, 540)" in win.mouse_coords_var.get()
+
+        win.update_finger_indicator_ui(describe_finger_indicator(True, 5, 0, False, cfg))
+        assert "HOLDING (5/10)" in win.indicator_var.get()
+
+        win.update_finger_indicator_ui(describe_finger_indicator(True, 0, 6, True, cfg), flash_active=True)
+        assert win.indicator_var.get() == "FINGER CLICK!"
+
+        root.geometry("1280x780-3200-3200")
+        root.deiconify()
+        root.update()
+        btn = win.letter_buttons[0]
+        expected_letter = btn.cget("text")
+        bx = btn.winfo_rootx() + btn.winfo_width() // 2
+        by = btn.winfo_rooty() + btn.winfo_height() // 2
+        assert win._trigger_button_at_pos((bx, by)) is True
+        assert win.typed_text == expected_letter
+        assert win.click_count == 1
+    finally:
+        root.destroy()
+
+
+# ---- Legacy & helper unit tests ----
+
+def test_randomize_letter_preserves_case():
+    rng = random.Random(42)
+    out_lower = randomize_char("a", rng=rng)
+    assert out_lower in string.ascii_lowercase and out_lower != "a"
+    out_upper = randomize_char("Z", rng=rng)
+    assert out_upper in string.ascii_uppercase and out_upper != "Z"
+
+
+def test_non_letters_pass_through():
+    out, scrambled = process_key_input("!", chaos_enabled=True)
+    assert out == "!" and scrambled is False
+    assert summarize_chaos(10, 7) == {"total_chars": 10, "scrambled_chars": 7, "chaos_percent": 70.0}
+
+
+def test_smooth_cursor_applies_ema_and_deadzone():
+    cfg = Config(finger_smoothing=0.5, finger_deadzone_px=3)
+    assert smooth_cursor(None, (500, 300), cfg) == (500, 300)
+    assert smooth_cursor((500, 300), (502, 301), cfg) == (500, 300)
+    assert smooth_cursor((500, 300), (700, 500), cfg) == (600, 400)
+
+
+# ---- Flask companion endpoints ----
 
 @pytest.fixture
 def client():
@@ -54,25 +274,26 @@ def client():
 def test_index_serves_page(client):
     resp = client.get("/")
     assert resp.status_code == 200
-    assert b"Mood Check" in resp.data
+    assert b"Chaos Keyboard Typer" in resp.data
 
 
-def test_check_endpoint_returns_verdict(client):
-    resp = client.post("/api/check", json={"score": 8})
+def test_chaos_endpoint_scrambles_letter(client):
+    resp = client.post("/api/chaos", json={"char": "a"})
     assert resp.status_code == 200
-    assert resp.get_json() == {"score": 8.0, "verdict": "great"}
+    data = resp.get_json()
+    assert data["input"] == "a"
+    assert data["scrambled"] is True
+    assert data["output"] in string.ascii_lowercase
+    assert data["output"] != "a"
 
 
-def test_check_rejects_bad_input(client):
-    assert client.post("/api/check", json={"score": "high"}).status_code == 400
-    assert client.post("/api/check", json={"score": 42}).status_code == 400
-    assert client.post("/api/check", data="not json").status_code == 400
+def test_chaos_rejects_bad_input(client):
+    assert client.post("/api/chaos", json={"char": "abc"}).status_code == 400
+    assert client.post("/api/chaos", data="not json").status_code == 400
 
 
-def test_stats_reflects_submitted_scores(client):
-    client.post("/api/check", json={"score": 2})
-    client.post("/api/check", json={"score": 8})
+def test_stats_reflects_submitted_chars(client):
+    client.post("/api/chaos", json={"char": "a"})
+    client.post("/api/chaos", json={"char": " "})
     stats = client.get("/api/stats").get_json()
-    assert stats["count"] == 2
-    assert stats["average"] == 5.0
-    assert stats["verdict"] == "okay"
+    assert stats == {"total_chars": 2, "scrambled_chars": 1, "chaos_percent": 50.0}

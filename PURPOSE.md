@@ -22,6 +22,6 @@ To turn spelling simple words into pure comedic chaos using webcam fingertip tra
 
 >Write your answers as one short, coherent statement below. Keep the entire statement under 150 words.
 
-Normal keyboards stay still and obey your fingers—far too predictable. GestureKeys is a playful fullscreen app for friends, streamers, and anyone up for a ridiculous reflex test. Point a single finger at your webcam to steer the mouse cursor across the screen and hold steady over any key to click—only for all 26 letters to shuffle positions after every single click. We built it to turn spelling everyday words into hilarious, touch-free chaos.
+Normal keyboards stay still and obey your fingers—far too predictable. Finger-Track Chaos Keyboard Challenge is a playful fullscreen app for friends, streamers, and anyone up for a ridiculous reflex test. Point a single finger at your webcam to steer the mouse cursor across the screen and hold steady over any key to click—only for all 26 letters to shuffle positions after every single click. We built it to turn spelling everyday words into hilarious, touch-free chaos.
 
 **Word Count:** 77

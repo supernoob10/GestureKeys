@@ -30,17 +30,18 @@ Work the six stages in order. Do not skip ahead to code before the spec exists.
 ## Tech Stack
 
 - **Language:** Python 3.10+
-- **Web layer:** Flask (WSGI-native; no eventlet/gevent needed)
+- **Desktop GUI & Vision:** Tkinter (standard library), `opencv-python`, `pyautogui`
+- **Web layer:** Flask (WSGI-native; optional web companion via `--web`)
 - **Testing:** `pytest` — every acceptance criterion needs a passing test
 - **Dependencies:** pinned exact versions in `requirements.txt`
 
 ## Directory Layout
 
 ```
-mini-hackathon/
+GestureKeys/
 ├── AGENTS.md              # Canonical conventions (this file)
 ├── CLAUDE.md              # Mirror of AGENTS.md
-├── README.md              # Project README — replace the starter guide before submitting
+├── README.md              # Project README
 ├── PURPOSE.md             # Deliverable: problem, user, why (<150 words)
 ├── SPEC.md                # Deliverable: 3–5 Given/When/Then criteria
 ├── SUBMISSION-CHECKLIST.md
@@ -48,8 +49,11 @@ mini-hackathon/
 ├── check_setup.py         # Environment sanity check
 ├── app/                   # Your application
 │   ├── __init__.py
-│   ├── main.py            # I/O only: routes, request parsing, rendering
-│   └── logic.py           # Pure functions: all decisions, no I/O
+│   ├── main.py            # CLI entry point (desktop default, --web for Flask)
+│   ├── logic.py           # Pure functions & Config: all decisions, no I/O
+│   ├── finger_mouse.py    # OpenCV fingertip tracker & mouse controller
+│   ├── window.py          # Fullscreen Tkinter UI + embedded camera panel
+│   └── eye_mouse.py       # Earlier eye-gaze prototype (kept for reference)
 ├── tests/                 # pytest suite — must cover every AC
 └── docs/
     ├── WORKFLOW.md        # The six stages in detail
@@ -105,8 +109,9 @@ Keep this layout in sync with the actual tree as the project grows.
 ## Running the App
 
 ```bash
-python -m app.main              # http://127.0.0.1:5000
-python -m app.main --port 5001  # if 5000 is taken
+python -m app.main              # Launch fullscreen desktop app
+python -m app.main --web        # Flask companion on http://127.0.0.1:5000
+python -m app.main --web --port 5001  # if 5000 is taken
 ```
 
 The starter binds to `127.0.0.1` only — keep it that way unless you have a

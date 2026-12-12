@@ -18,7 +18,6 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
-import pyautogui
 
 from .logic import (
     Config,
@@ -182,6 +181,9 @@ class FingerMouseTracker:
     """Stateful camera-dimension finger tracker with hold-to-click cursor control."""
 
     def __init__(self, camera_index: int = 0, config: Config | None = None) -> None:
+        import pyautogui
+
+        self._pyautogui = pyautogui
         self.camera_index = camera_index
         self.config = config or Config()
         self.focus_pos: tuple[int, int] | None = None
@@ -201,9 +203,9 @@ class FingerMouseTracker:
         if not self.cap.isOpened():
             raise RuntimeError(f"Could not open camera index {self.camera_index}.")
 
-        pyautogui.FAILSAFE = True
-        pyautogui.PAUSE = 0
-        self.screen_w, self.screen_h = pyautogui.size()
+        self._pyautogui.FAILSAFE = True
+        self._pyautogui.PAUSE = 0
+        self.screen_w, self.screen_h = self._pyautogui.size()
 
     def step(
         self,
@@ -242,8 +244,8 @@ class FingerMouseTracker:
             self.focus_pos = smooth_cursor(self.focus_pos, target_screen, config=self.config)
             if move_cursor:
                 try:
-                    pyautogui.moveTo(self.focus_pos[0], self.focus_pos[1])
-                except pyautogui.FailSafeException:
+                    self._pyautogui.moveTo(self.focus_pos[0], self.focus_pos[1])
+                except self._pyautogui.FailSafeException:
                     pass
 
             if reading.contour is not None:
@@ -280,15 +282,15 @@ class FingerMouseTracker:
         )
 
         try:
-            mx, my = pyautogui.position()
+            mx, my = self._pyautogui.position()
             self.mouse_pos = (int(mx), int(my))
         except Exception:
             self.mouse_pos = self.focus_pos
 
         if clicked and click_on_hold:
             try:
-                pyautogui.click()
-            except pyautogui.FailSafeException:
+                self._pyautogui.click()
+            except self._pyautogui.FailSafeException:
                 pass
 
         bounds = camera_tracking_bounds(frame_w, frame_h, config=self.config)

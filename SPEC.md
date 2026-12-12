@@ -4,43 +4,43 @@
 
 ## Acceptance Criteria
 
-### AC-01: [Criterion Title]
+### AC-01: Camera-Dimension Finger-to-Screen Mapping
 
-- **Given** [the initial condition or context]
-- **When** [the user performs an action or an event occurs]
-- **Then** [the expected, observable result]
+- **Given** a fingertip coordinate inside a camera frame of known width and height
+- **When** `map_finger_to_screen` maps the fingertip using camera dimensions and active margin bounds
+- **Then** the fingertip maps accurately to screen coordinates and moves the OS mouse cursor to that screen position
 
-### AC-02: [Criterion Title]
+### AC-02: Finger Hold-to-Click Detection
 
-- **Given** [the initial condition or context]
-- **When** [the user performs an action or an event occurs]
-- **Then** [the expected, observable result]
+- **Given** the finger tracker detects a fingertip holding steady within `finger_dwell_radius_px` for `finger_dwell_frames`
+- **When** `update_dwell_click_detector` processes the hold frames
+- **Then** it triggers a single finger click and enforces a cooldown before the next click
 
-### AC-03: [Criterion Title]
+### AC-03: Shuffle Keyboard Keys on Every Click
 
-- **Given** [the initial condition or context]
-- **When** [the user performs an action or an event occurs]
-- **Then** [the expected, observable result]
+- **Given** the fullscreen on-screen keyboard layout in Chaos Mode
+- **When** the user clicks (or finger-holds on) any key
+- **Then** the typed character is appended and all 26 letter keys shuffle positions
 
-### AC-04: [Optional Criterion Title]
+### AC-04: Word Challenge Tracking
 
-- **Given** [the initial condition or context]
-- **When** [the user performs an action or an event occurs]
-- **Then** [the expected, observable result]
+- **Given** a target challenge word (e.g. `CHAOS`)
+- **When** the user spells the target word using the shuffling keyboard
+- **Then** `check_word_progress` reports prefix progress and marks the word as completed
 
-### AC-05: [Optional Criterion Title]
+### AC-05: Finger Click Indicator & Integrated Side Camera
 
-- **Given** [the initial condition or context]
-- **When** [the user performs an action or an event occurs]
-- **Then** [the expected, observable result]
+- **Given** finger control is active inside the fullscreen app
+- **When** a finger is detected, held steady over a key, and triggers a click
+- **Then** `describe_finger_indicator`, the side-mounted live camera feed, and the window HUD display tracking (`TRACKING`), holding (`HOLDING`), and click flash (`CLICKED`) states while triggering the hovered button
 
 ## Out of Scope
 
 List features, functionalities, or improvements that your team intentionally will not implement during the Mini-Hackathon.
 
-- [Out-of-scope item 1]
-- [Out-of-scope item 2]
-- [Out-of-scope item 3]
+- Multi-monitor tracking profiles
+- Saving/exporting typed chaos logs to disk
+- Custom per-key probability weights
 
 ## Acceptance Criteria Verification
 
@@ -48,8 +48,8 @@ Use this section to track whether your acceptance criteria have been implemented
 
 | ID | Implemented | Automated Test | Test Passed |
 |---|---|---|---|
-| AC-01 | [Yes/No] | [Test name] | [Yes/No] |
-| AC-02 | [Yes/No] | [Test name] | [Yes/No] |
-| AC-03 | [Yes/No] | [Test name] | [Yes/No] |
-| AC-04 | [Yes/No/N/A] | [Test name/N/A] | [Yes/No/N/A] |
-| AC-05 | [Yes/No/N/A] | [Test name/N/A] | [Yes/No/N/A] |
+| AC-01 | Yes | `test_ac01_camera_dimension_finger_mapping`, `test_ac01_detect_fingertip_on_synthetic_hand` | Yes |
+| AC-02 | Yes | `test_ac02_dwell_click_triggers_and_cools_down` | Yes |
+| AC-03 | Yes | `test_ac03_keyboard_shuffles_on_click` | Yes |
+| AC-04 | Yes | `test_ac04_word_challenge_progress`, `test_ac04_word_completed_not_double_counted` | Yes |
+| AC-05 | Yes | `test_ac05_finger_indicator_states`, `test_ac05_window_indicator_embedded_camera_and_hit_test` | Yes |

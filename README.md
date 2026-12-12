@@ -1,15 +1,13 @@
-# GestureKeys: An Interactive Keyboard and Mouse Control System
+# Finger-Track Chaos Keyboard Challenge
 
 A playful fullscreen desktop typing game where you steer the cursor with a single finger on your webcam, hold steady over any key to click, and watch all 26 letter keys shuffle positions after every single click.
 
 ## Project Overview
 
-- **Project Name:** GestureKeys
+- **Project Name:** Finger-Track Chaos Keyboard Challenge
 - **Short Description:** A fullscreen Tkinter + OpenCV webcam typing challenge that maps your pointing fingertip directly from camera dimensions to screen coordinates, triggers clicks when you hold steady over a target, and scrambles the keyboard layout on every keystroke.
 - **Problem:** Normal keyboards stay completely still and wait neatly for your fingers—far too predictable.
 - **Intended User:** Friends daring each other, streamers, and casual players looking for a hilarious touch-free reflex challenge.
-- **Team:** CMD Engine
-- **How You Select:** Hold to select. Hold your fingertip steady over a key until the indicator fills. No pinch gesture is needed.
 
 ## Features
 
@@ -39,8 +37,8 @@ A playful fullscreen desktop typing game where you steer the cursor with a singl
 ### Installation
 
 ```bash
-git clone <your-repository-url>
-cd Hackathon-Starter-Kit-2026
+git clone https://github.com/supernoob10/GestureKeys.git
+cd GestureKeys
 
 python -m venv .venv
 # Windows:
@@ -80,24 +78,12 @@ Then open `http://127.0.0.1:5000` in your browser.
 
 ## Usage Instructions
 
-1. Run `python -m app.main` to open the fullscreen **GestureKeys** app.
+1. Run `python -m app.main` to open the fullscreen **Finger-Track Chaos Keyboard Challenge**.
 2. Click **Start Finger Control** to activate your webcam in the right-hand panel.
 3. Raise a single finger inside the blue tracking rectangle on the camera feed to move the cursor across the screen.
 4. Hold your finger steady over any letter, **SPACE**, or **BACKSPACE** key until the indicator bar fills (`HOLDING` → `FINGER CLICK!`).
 5. Try to complete the target word shown above the keyboard while the keys shuffle after every click!
 6. Press **F11** or **Esc** (or click **Exit Fullscreen (F11)**) to switch between fullscreen and windowed mode.
-
-## Why It Was Made
-
-- **Fun:** Makes computer use more fun and interactive.
-- **Alternative:** Provides another way to control a computer besides a physical mouse and keyboard.
-- **New ways:** Helps users control the cursor with hand movements. Hold to select, with no pinching required.
-
-## Impact
-
-- **Who benefits:** People who have difficulty using a traditional mouse or keyboard, and users who want to try hands-free or touch-free computer control.
-- **How silly is acceptable?** The shuffling keyboard makes typing fun and unpredictable. Moving your hand and holding steady to select makes computer control more interactive.
-- **With more time:** Improve hand-tracking accuracy and responsiveness, and add more hand gestures and customizable keyboard layouts.
 
 ## Testing
 
@@ -121,8 +107,13 @@ python -m pytest -v
 │   └── main.py           # CLI entry point (desktop default, --web for Flask)
 ├── tests/
 │   └── test_app.py       # Automated pytest suite mapped to SPEC.md
+├── docs/                 # Hackathon workflow, prompting, and pitch guides
+├── templates/            # Project README template
+├── AGENTS.md             # Canonical project conventions
+├── CLAUDE.md             # Mirror of AGENTS.md
 ├── PURPOSE.md            # Problem, intended user, and purpose (<150 words)
 ├── SPEC.md               # Given/When/Then acceptance criteria & test matrix
+├── SUBMISSION-CHECKLIST.md
 ├── check_setup.py        # Environment & dependency verification script
 └── requirements.txt      # Pinned exact package versions
 ```
@@ -131,11 +122,8 @@ python -m pytest -v
 
 | Team Member | Role | Contribution |
 |---|---|---|
-| Jabez | Vibe Coder | Building the app with AI coding agents |
-| Siah | Vibe Coder | Building the app with AI coding agents |
-| Jaymar | Presenter | Presenting the project |
-| Ranson | Presenter | Presenting the project |
-| Angelo | Presentation Maker | Creating the slide deck |
+| [Your Name] | Project Lead & Product Direction | Concept, control design, live webcam testing, and review |
+| [Teammate Name] | [Role] | [Contribution] |
 
 ## AI Usage Disclosure
 

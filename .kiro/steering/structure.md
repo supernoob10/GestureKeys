@@ -1,10 +1,10 @@
 # Project structure
 
 ```
-mini-hackathon-starter-kit/
+GestureKeys/
 ├── .kiro/steering/         This folder: Kiro reads these automatically
 ├── .kiro/skills/           Agent skills (e.g. hackathon-builder)
-├── README.md               Pack guide — replaced by project README at submission
+├── README.md               Project README
 ├── AGENTS.md               Canonical coding conventions
 ├── CLAUDE.md               Mirror of AGENTS.md
 ├── PURPOSE.md              Deliverable: problem, user, why (<150 words)
@@ -12,10 +12,13 @@ mini-hackathon-starter-kit/
 ├── SUBMISSION-CHECKLIST.md Deliverables checklist
 ├── requirements.txt        ALL pinned dependencies
 ├── check_setup.py          Environment sanity check
-├── app/                    THE APPLICATION — replace the starter code
+├── app/                    THE APPLICATION
 │   ├── __init__.py
-│   ├── main.py             I/O only: routes, parsing, rendering
-│   └── logic.py            Pure functions: all decisions, no I/O
+│   ├── main.py             CLI entry point (desktop default, --web for Flask)
+│   ├── logic.py            Pure functions & Config: all decisions, no I/O
+│   ├── finger_mouse.py     OpenCV fingertip tracker & mouse controller
+│   ├── window.py           Fullscreen Tkinter UI + embedded camera panel
+│   └── eye_mouse.py        Earlier eye-gaze prototype (kept for reference)
 ├── tests/                  pytest suite — one test path per acceptance criterion
 │   └── test_app.py
 ├── templates/

@@ -15,7 +15,7 @@ Before making changes, read `PURPOSE.md`, `SPEC.md`, and `AGENTS.md`.
 
 ## Tech Stack
 
-- **Python 3.10+**, **Flask**, **pytest** — see `requirements.txt` (pinned).
+- **Python 3.10+**, **Tkinter**, **OpenCV**, **PyAutoGUI**, **Flask**, **pytest** — see `requirements.txt` (pinned).
 
 ## Setup
 
@@ -31,8 +31,9 @@ python check_setup.py
 ```bash
 python -m pytest              # full suite — every AC needs a passing test
 python -m pytest -k ac01      # focused run per criterion
-python -m app.main            # http://127.0.0.1:5000
-python -m app.main --port 5001
+python -m app.main            # Launch fullscreen desktop app
+python -m app.main --web      # Flask companion on http://127.0.0.1:5000
+python -m app.main --web --port 5001
 ```
 
 ## Conventions (summary — see AGENTS.md for the full text)

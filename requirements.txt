@@ -7,3 +7,5 @@ pytest==9.1.1
 
 # Add your project's dependencies below, pinned to exact versions.
 # Prefer packages already in this file's stack before adding new ones.
+opencv-python==4.14.0.94
+pyautogui==0.9.54
