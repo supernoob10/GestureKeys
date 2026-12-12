@@ -1,4 +1,4 @@
-"""Tkinter fullscreen desktop interface for Finger & Pinch Chaos Keyboard Challenge.
+"""Tkinter fullscreen desktop interface for Finger-Track Chaos Keyboard Challenge.
 
 Run from the repository root:
 
@@ -40,7 +40,7 @@ def frame_to_ppm_bytes(frame: np.ndarray, max_width: int = 382, max_height: int 
 
 
 class ChaosWindow:
-    """Fullscreen shuffling keyboard challenge with integrated side camera & pinch-to-click."""
+    """Fullscreen shuffling keyboard challenge with integrated side camera & finger tracking."""
 
     ROW_SIZES = (10, 9, 7)
 
@@ -55,7 +55,6 @@ class ChaosWindow:
         self.config = config or Config()
         self.rng = rng or random.Random()
         self.chaos_enabled = tk.BooleanVar(value=self.config.chaos_enabled)
-        self.dwell_enabled = tk.BooleanVar(value=self.config.dwell_click_enabled)
         self.is_fullscreen = fullscreen
 
         self.word_index = 0
@@ -78,11 +77,10 @@ class ChaosWindow:
         self.typed_var = tk.StringVar(value="")
         self.indicator_var = tk.StringVar(value="FINGER CONTROL OFF")
         self.camera_coords_var = tk.StringVar(value="Finger (Camera): --")
-        self.pinch_coords_var = tk.StringVar(value="Fingers / Gap:   --")
         self.focus_coords_var = tk.StringVar(value="Screen Target:   --")
         self.mouse_coords_var = tk.StringVar(value="Mouse Position:  --")
         self.status_var = tk.StringVar(
-            value="Spread thumb + index finger to aim, pinch together to click! Keys shuffle on every click."
+            value="Click or point a finger at a key and hold steady to click. Keys shuffle on every click!"
         )
         self.stats_var = tk.StringVar()
 
@@ -131,7 +129,7 @@ class ChaosWindow:
         self.root.bind("<Escape>", lambda _e: self._apply_fullscreen(False))
 
     def _build_ui(self) -> None:
-        self.root.title("Finger & Pinch Chaos Keyboard Challenge")
+        self.root.title("Finger-Track Chaos Keyboard Challenge")
         self.root.geometry("1280x780")
         self.root.minsize(1024, 680)
         self.root.configure(bg="#12141c")
@@ -145,7 +143,6 @@ class ChaosWindow:
         outer = tk.Frame(self.root, bg="#12141c", padx=20, pady=16)
         outer.pack(fill=tk.BOTH, expand=True)
 
-        # Two-column layout: Left = Challenge & Big Keyboard, Right = Integrated Camera & Pinch Telemetry
         left_pane = tk.Frame(outer, bg="#12141c")
         left_pane.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 18))
 
@@ -153,13 +150,12 @@ class ChaosWindow:
         side_pane.pack(side=tk.RIGHT, fill=tk.Y)
         side_pane.pack_propagate(False)
 
-        # ---- Header ----
         header = tk.Frame(left_pane, bg="#12141c")
         header.pack(fill=tk.X, pady=(0, 10))
 
         tk.Label(
             header,
-            text="Finger & Pinch Chaos Keyboard",
+            text="Finger-Track Chaos Keyboard",
             font=("Segoe UI", 22, "bold"),
             fg="#f5f7ff",
             bg="#12141c",
@@ -194,7 +190,6 @@ class ChaosWindow:
             bg="#12141c",
         ).pack(side=tk.RIGHT)
 
-        # ---- Controls ----
         controls = tk.Frame(left_pane, bg="#1b1f2b", padx=14, pady=10)
         controls.pack(fill=tk.X, pady=(0, 10))
 
@@ -231,24 +226,7 @@ class ChaosWindow:
             ),
             "#7ef29d",
         )
-        self.finger_btn.pack(side=tk.LEFT, padx=(16, 12))
-
-        self.dwell_btn = tk.Checkbutton(
-            controls,
-            text="Dwell Fallback",
-            variable=self.dwell_enabled,
-            command=self._on_dwell_toggle,
-            font=("Segoe UI", 10, "bold"),
-            fg="#9aa4bf",
-            bg="#1b1f2b",
-            activebackground="#1b1f2b",
-            activeforeground="#f5f7ff",
-            selectcolor="#262c3d",
-            bd=0,
-            highlightthickness=0,
-            cursor="hand2",
-        )
-        self.dwell_btn.pack(side=tk.LEFT, padx=(0, 8))
+        self.finger_btn.pack(side=tk.LEFT, padx=(16, 8))
 
         next_btn = self._register_button(
             tk.Button(
@@ -286,7 +264,6 @@ class ChaosWindow:
         )
         clear_btn.pack(side=tk.RIGHT)
 
-        # ---- Pinch / Click indicator strip ----
         indicator_bar = tk.Frame(left_pane, bg="#181c27", padx=14, pady=10)
         indicator_bar.pack(fill=tk.X, pady=(0, 10))
 
@@ -298,7 +275,7 @@ class ChaosWindow:
             bg="#252b3b",
             padx=12,
             pady=5,
-            width=32,
+            width=28,
             anchor="center",
         )
         self.indicator_badge.pack(side=tk.LEFT, padx=(0, 14))
@@ -314,7 +291,6 @@ class ChaosWindow:
         self.indicator_led_id = self.indicator_canvas.create_oval(6, 4, 20, 18, fill="#64748b", outline="")
         self.indicator_bar_id = self.indicator_canvas.create_rectangle(28, 5, 28, 17, fill="#64748b", outline="")
 
-        # ---- Word Challenge Box ----
         challenge_box = tk.Frame(left_pane, bg="#181c27", padx=16, pady=14)
         challenge_box.pack(fill=tk.X, pady=(0, 12))
 
@@ -336,7 +312,6 @@ class ChaosWindow:
             anchor="w",
         ).pack(fill=tk.X, pady=(6, 0))
 
-        # ---- Big Responsive Fullscreen Keyboard ----
         self.keyboard_frame = tk.Frame(left_pane, bg="#12141c")
         self.keyboard_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
 
@@ -420,10 +395,9 @@ class ChaosWindow:
             anchor="w",
         ).pack(fill=tk.X)
 
-        # ---- Right Side Pane: Integrated Camera + Camera-to-Screen Telemetry ----
         tk.Label(
             side_pane,
-            text="Live Camera & Pinch Control",
+            text="Live Camera & Finger Focus",
             font=("Segoe UI", 14, "bold"),
             fg="#f5f7ff",
             bg="#181c27",
@@ -436,7 +410,7 @@ class ChaosWindow:
 
         self.camera_label = tk.Label(
             camera_box,
-            text="Camera Off\n\nClick 'Start Finger Control'\nShow thumb + index finger inside\nthe box & pinch to click",
+            text="Camera Off\n\nClick 'Start Finger Control'\nand point your finger inside\nthe camera box to steer & click",
             font=("Segoe UI", 11, "bold"),
             fg="#9aa4bf",
             bg="#0e1118",
@@ -452,15 +426,6 @@ class ChaosWindow:
             textvariable=self.camera_coords_var,
             font=("Consolas", 11, "bold"),
             fg="#ffd166",
-            bg="#12141c",
-            anchor="w",
-        ).pack(fill=tk.X, pady=2)
-
-        tk.Label(
-            telemetry_box,
-            textvariable=self.pinch_coords_var,
-            font=("Consolas", 11, "bold"),
-            fg="#f472b6",
             bg="#12141c",
             anchor="w",
         ).pack(fill=tk.X, pady=2)
@@ -495,7 +460,7 @@ class ChaosWindow:
         self.radar_canvas = tk.Canvas(
             side_pane,
             width=380,
-            height=196,
+            height=214,
             bg="#0e1118",
             highlightthickness=1,
             highlightbackground="#334166",
@@ -505,7 +470,7 @@ class ChaosWindow:
 
         tk.Label(
             side_pane,
-            text="Aim with spread thumb + index, pinch together to click • F11 / Esc = Fullscreen",
+            text="Hold finger steady over any key to click • F11 / Esc = Toggle Fullscreen",
             font=("Segoe UI", 9),
             fg="#9aa4bf",
             bg="#181c27",
@@ -523,11 +488,6 @@ class ChaosWindow:
             self.key_order = list(QWERTY_LETTERS)
             self._sync_key_labels()
             self.status_var.set("Shuffle Chaos OFF — standard QWERTY layout")
-
-    def _on_dwell_toggle(self) -> None:
-        self.config.dwell_click_enabled = bool(self.dwell_enabled.get())
-        if self.tracker is not None:
-            self.tracker.config.dwell_click_enabled = self.config.dwell_click_enabled
 
     def _sync_key_labels(self) -> None:
         for btn, letter in zip(self.letter_buttons, self.key_order):
@@ -557,29 +517,23 @@ class ChaosWindow:
         indicator: dict[str, object],
         flash_active: bool = False,
     ) -> None:
-        """Update the in-window pinch/dwell click progress meter and status badge."""
+        """Update the in-window finger hold-to-click meter and status badge."""
         state = str(indicator["state"])
         progress = float(indicator["progress"])
         label = str(indicator["label"])
 
         if flash_active or state == "CLICKED":
             badge_bg, badge_fg, bar_fill = "#ffd166", "#12141c", "#ffd166"
-            self.indicator_var.set("PINCH CLICK!")
+            self.indicator_var.set("FINGER CLICK!")
             progress = 1.0
-        elif state in ("PINCHING", "HOLDING"):
+        elif state == "HOLDING":
             badge_bg, badge_fg, bar_fill = "#f59e0b", "#12141c", "#f59e0b"
-            self.indicator_var.set(label)
-        elif state == "RELEASE":
-            badge_bg, badge_fg, bar_fill = "#c084fc", "#12141c", "#c084fc"
             self.indicator_var.set(label)
         elif state == "COOLDOWN":
             badge_bg, badge_fg, bar_fill = "#4f46e5", "#f5f7ff", "#6366f1"
             self.indicator_var.set(label)
-        elif state == "ARMED":
-            badge_bg, badge_fg, bar_fill = "#22c55e", "#12141c", "#22c55e"
-            self.indicator_var.set(label)
         elif state == "TRACKING":
-            badge_bg, badge_fg, bar_fill = "#38bdf8", "#12141c", "#38bdf8"
+            badge_bg, badge_fg, bar_fill = "#22c55e", "#12141c", "#22c55e"
             self.indicator_var.set(label)
         else:
             badge_bg, badge_fg, bar_fill = "#252b3b", "#9aa4bf", "#3b82f6"
@@ -608,19 +562,14 @@ class ChaosWindow:
         mouse_pos: tuple[int, int] | None,
         screen_w: int,
         screen_h: int,
-        finger_count: int = 0,
-        pinch_ratio: float | None = None,
     ) -> None:
-        """Update camera fingertip coordinates, pinch gap, mapped screen focus, and radar dot."""
+        """Update camera fingertip coordinates, mapped screen focus, mouse pos, and radar dot."""
         if finger_px is not None and frame_size is not None:
             self.camera_coords_var.set(
                 f"Finger (Camera): {finger_px} / {frame_size[0]}x{frame_size[1]}"
             )
-            gap_str = f"{pinch_ratio:.2f}" if pinch_ratio is not None else "--"
-            self.pinch_coords_var.set(f"Fingers / Gap:   {finger_count} | {gap_str}")
         else:
             self.camera_coords_var.set("Finger (Camera): --")
-            self.pinch_coords_var.set("Fingers / Gap:   --")
 
         self.focus_coords_var.set(
             f"Screen Target:   {focus_pos}" if focus_pos is not None else "Screen Target:   --"
@@ -630,7 +579,7 @@ class ChaosWindow:
         )
         if focus_pos is not None and screen_w > 0 and screen_h > 0:
             rw = max(self.radar_canvas.winfo_width(), 380)
-            rh = max(self.radar_canvas.winfo_height(), 196)
+            rh = max(self.radar_canvas.winfo_height(), 214)
             dx = int(round((focus_pos[0] / max(screen_w - 1, 1)) * (rw - 16))) + 8
             dy = int(round((focus_pos[1] / max(screen_h - 1, 1)) * (rh - 16))) + 8
             self.radar_canvas.coords(self.radar_dot_id, dx - 6, dy - 6, dx + 6, dy + 6)
@@ -643,10 +592,9 @@ class ChaosWindow:
         self._camera_photo = None
         self.camera_label.configure(
             image="",
-            text="Camera Off\n\nClick 'Start Finger Control'\nShow thumb + index finger inside\nthe box & pinch to click",
+            text="Camera Off\n\nClick 'Start Finger Control'\nand point your finger inside\nthe camera box to steer & click",
         )
         self.camera_coords_var.set("Finger (Camera): --")
-        self.pinch_coords_var.set("Fingers / Gap:   --")
         self.focus_coords_var.set("Screen Target:   --")
         self.mouse_coords_var.set("Mouse Position:  --")
         self.radar_canvas.coords(self.radar_dot_id, -10, -10, -2, -2)
@@ -683,10 +631,8 @@ class ChaosWindow:
                 self._hovered_btn.configure(bg=self._default_bg_for(self._hovered_btn))
         self._hovered_btn = hovered_btn
         if hovered_btn is not None and hovered_btn not in self._flashing_btns:
-            if indicator_state in ("PINCHING", "HOLDING"):
+            if indicator_state == "HOLDING":
                 hover_bg = "#f59e0b"
-            elif indicator_state == "ARMED":
-                hover_bg = "#22c55e"
             else:
                 hover_bg = "#3b82f6"
             hovered_btn.configure(bg=hover_bg)
@@ -703,7 +649,7 @@ class ChaosWindow:
         self.root.after(220, _restore)
 
     def _trigger_button_at_pos(self, screen_pos: tuple[int, int] | None) -> bool:
-        """Invoke and flash the UI button under ``screen_pos`` when a pinch/dwell click fires."""
+        """Invoke and flash the UI button under ``screen_pos`` when a finger click fires."""
         btn = self._find_hovered_button(screen_pos)
         if btn is None:
             return False
@@ -745,7 +691,7 @@ class ChaosWindow:
         self.typed_text = ""
         self.click_count = 0
         self.word_awarded = False
-        self.status_var.set("Cleared! Spread thumb + index to aim, then pinch to click.")
+        self.status_var.set("Cleared! Point your finger at a key and hold steady to click.")
         self._refresh_challenge()
 
     def toggle_finger_tracking(self) -> None:
@@ -759,9 +705,9 @@ class ChaosWindow:
                 self.tracker = None
                 return
             self.finger_btn.configure(text="Stop Finger Control", bg="#ffd166")
-            self.status_var.set("Finger control active! Spread thumb+index to aim and pinch to click.")
+            self.status_var.set("Finger control active! Point a finger in the camera box & hold steady to click.")
             self.update_finger_indicator_ui(
-                describe_finger_indicator(False, config=self.config)
+                describe_finger_indicator(False, 0, 0, False, config=self.config)
             )
             self._poll_finger_tracker()
         else:
@@ -772,7 +718,7 @@ class ChaosWindow:
             return
         result = self.tracker.step(
             move_cursor=True,
-            click_on_gesture=False,
+            click_on_hold=False,
             target_rect=None,
         )
         if not result.get("ok"):
@@ -795,20 +741,17 @@ class ChaosWindow:
             mouse_pos,
             self.tracker.screen_w,
             self.tracker.screen_h,
-            finger_count=int(result.get("finger_count", 0)),
-            pinch_ratio=result.get("pinch_ratio"),
         )
 
         hovered_btn = self._find_hovered_button(focus_pos if result.get("finger_detected") else None)
         self._update_hover_highlight(hovered_btn, str(indicator["state"]))
 
         if result.get("finger_clicked"):
-            click_pos = result.get("click_pos") or focus_pos
-            hit = self._trigger_button_at_pos(click_pos)
+            hit = self._trigger_button_at_pos(focus_pos)
             if self.tracker is None:
                 return
             if not hit:
-                self.status_var.set(f"Pinch click at {click_pos} (aim over a button to type)")
+                self.status_var.set(f"Finger click at {focus_pos} (aim over a button to type)")
 
         self.track_job = self.root.after(25, self._poll_finger_tracker)
 
@@ -830,7 +773,7 @@ class ChaosWindow:
 
 
 def launch_window(config: Config | None = None) -> None:
-    """Create and run the fullscreen Finger & Pinch Chaos Keyboard Challenge window."""
+    """Create and run the fullscreen Finger-Track Chaos Keyboard Challenge window."""
     root = tk.Tk()
     ChaosWindow(root, config=config, fullscreen=True)
     root.mainloop()

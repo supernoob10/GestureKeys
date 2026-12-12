@@ -3,8 +3,8 @@
 
     python check_setup.py
 
-It checks the Python version, that dependencies import, that pytest runs,
-and that port 5000 is free for the dev server. Takes a few seconds.
+It checks the Python version, that dependencies import, and that port 5000 is
+free for the optional Flask companion. Takes a few seconds.
 """
 
 import socket
@@ -95,8 +95,8 @@ if errors:
 else:
     print("  All good! You're ready to build.\n")
     print("  Next steps:")
-    print("    1. python -m pytest        # verify all acceptance tests pass")
-    print("    2. python -m app.main      # launch Eye-Blink Chaos Keyboard")
+    print("    1. python -m pytest          # verify all acceptance tests pass")
+    print("    2. python -m app.main        # launch Finger-Track Chaos Keyboard")
     print("    3. python -m app.main --web  # Flask companion on http://127.0.0.1:5000")
     print()
 

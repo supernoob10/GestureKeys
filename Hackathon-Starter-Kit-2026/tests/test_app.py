@@ -1,4 +1,4 @@
-"""Tests for Finger & Pinch Chaos Keyboard Challenge logic, window, and Flask companion.
+"""Tests for Finger-Track Chaos Keyboard Challenge logic, window, and Flask companion.
 
 Run from the repository root:
 
@@ -15,14 +15,12 @@ import cv2
 import numpy as np
 import pytest
 
-from app.finger_mouse import detect_hand_and_fingers
+from app.finger_mouse import detect_fingertip
 from app.logic import (
     QWERTY_LETTERS,
     Config,
     camera_tracking_bounds,
     check_word_progress,
-    cluster_fingertips,
-    compute_pinch_ratio,
     describe_finger_indicator,
     hit_test_rect,
     map_finger_to_screen,
@@ -32,13 +30,12 @@ from app.logic import (
     smooth_cursor,
     summarize_chaos,
     update_dwell_click_detector,
-    update_pinch_click_detector,
 )
 from app.main import create_app
 from app.window import ChaosWindow, frame_to_ppm_bytes
 
 
-# ---- AC-01: Camera-Dimension Hand & Finger-to-Screen Mapping ----
+# ---- AC-01: Camera-Dimension Finger-to-Screen Mapping ----
 
 def test_ac01_camera_dimension_finger_mapping():
     cfg = Config(finger_margin_x=0.10, finger_margin_y=0.10)
@@ -54,104 +51,51 @@ def test_ac01_camera_dimension_finger_mapping():
     assert map_finger_to_screen(1280, 720, 1280, 720, 1920, 1080, zero_cfg) == (1919, 1079)
 
 
-def test_ac01_detect_hand_and_multiple_fingertips():
-    # Synthetic palm with extended index finger pointing up + thumb extended to the left
+def test_ac01_detect_fingertip_on_synthetic_hand():
     frame = np.zeros((480, 640, 3), dtype=np.uint8)
     skin_bgr = (120, 155, 210)
-    cv2.circle(frame, (320, 290), 52, skin_bgr, -1)  # palm
-    cv2.line(frame, (320, 260), (320, 120), skin_bgr, 22)  # index finger
-    cv2.line(frame, (285, 290), (200, 235), skin_bgr, 22)  # spread thumb
+    cv2.rectangle(frame, (280, 220), (360, 360), skin_bgr, -1)
+    cv2.rectangle(frame, (310, 90), (332, 230), skin_bgr, -1)
 
-    reading = detect_hand_and_fingers(frame, face_cascade=None, min_hand_area=500)
+    reading = detect_fingertip(frame, face_cascade=None, min_hand_area=500)
     assert reading is not None
-    assert len(reading.fingertips) >= 2
-    # Primary pointing tip is the raised index finger near (320, 120)
-    assert 300 <= reading.tip_px[0] <= 340
-    assert 105 <= reading.tip_px[1] <= 140
-    assert reading.pinch_ratio is not None and reading.pinch_ratio > 1.0
+    tip_x, tip_y = reading.tip_px
+    assert 305 <= tip_x <= 337
+    assert 85 <= tip_y <= 105
 
 
-# ---- AC-02: Pinch-to-Click Detection ----
+# ---- AC-02: Finger Hold-to-Click Detection ----
 
-def test_ac02_pinch_click_triggers_latches_and_resets():
-    cfg = Config(
-        pinch_close_ratio=0.85,
-        pinch_open_ratio=1.15,
-        pinch_confirm_frames=2,
-        pinch_cooldown_frames=4,
-    )
-    # 1. Open thumb + index aiming at (900, 500)
-    st = update_pinch_click_detector(
-        True, 2, 1.8, False, (900, 500), False, 0, False, 0, None, cfg
-    )
-    assert st["clicked"] is False
-    assert st["was_open"] is True
-    assert st["aim_pos"] == (900, 500)
-
-    # 2. Fingers begin pinching together -> aims locked at (900, 500), frame 1 of 2
-    st = update_pinch_click_detector(
-        True, 2, 0.55, False, (915, 520),
-        bool(st["was_open"]), int(st["pinch_streak"]), bool(st["latched"]),
-        int(st["cooldown_left"]), st["aim_pos"], cfg,
-    )
-    assert st["clicked"] is False
-    assert st["is_pinching"] is True
-    assert st["aim_pos"] == (900, 500)
-
-    # 3. Pinch confirmed on frame 2 -> triggers click at locked aim_pos and latches
-    st = update_pinch_click_detector(
-        True, 1, None, False, (925, 535),
-        bool(st["was_open"]), int(st["pinch_streak"]), bool(st["latched"]),
-        int(st["cooldown_left"]), st["aim_pos"], cfg,
-    )
-    assert st["clicked"] is True
-    assert st["click_pos"] == (900, 500)
-    assert st["latched"] is True
-
-    # 4. Holding pinch closed does not double-click
-    st = update_pinch_click_detector(
-        True, 1, None, True, (925, 535),
-        bool(st["was_open"]), int(st["pinch_streak"]), bool(st["latched"]),
-        int(st["cooldown_left"]), st["aim_pos"], cfg,
-    )
-    assert st["clicked"] is False
-    assert st["latched"] is True
-
-    # 5. Reopening fingers clears latch so next pinch can fire
-    st = update_pinch_click_detector(
-        True, 2, 1.6, False, (950, 540),
-        bool(st["was_open"]), int(st["pinch_streak"]), bool(st["latched"]),
-        int(st["cooldown_left"]), st["aim_pos"], cfg,
-    )
-    assert st["latched"] is False
-    assert st["was_open"] is True
-
-
-def test_ac02_detect_pinch_loop_hole_and_dwell_fallback():
-    # Closed thumb+index ring creates an interior hole in the hand contour
-    frame = np.zeros((480, 640, 3), dtype=np.uint8)
-    skin_bgr = (120, 155, 210)
-    cv2.circle(frame, (320, 300), 54, skin_bgr, -1)
-    cv2.circle(frame, (310, 195), 48, skin_bgr, 20)  # closed pinch loop
-
-    reading = detect_hand_and_fingers(frame, face_cascade=None, min_hand_area=500)
-    assert reading is not None
-    assert reading.has_pinch_hole is True
-
-    # Pure fingertip clustering & pinch ratio helpers
-    tips = cluster_fingertips([(320, 120), (322, 125), (210, 230)], (320, 290), 50.0)
-    assert len(tips) == 2
-    assert compute_pinch_ratio(tips, 50.0) == pytest.approx(((110**2 + 110**2) ** 0.5) / 50.0)
-
-    # Dwell fallback still works when explicitly enabled
+def test_ac02_dwell_click_triggers_and_cools_down():
     cfg = Config(finger_dwell_frames=3, finger_dwell_radius_px=25, finger_cooldown_frames=4)
     anchor, hold, cooldown = None, 0, 0
-    for _ in range(2):
-        clicked, anchor, hold, cooldown = update_dwell_click_detector((500, 400), anchor, hold, cooldown, cfg)
+
+    for expected_hold in (1, 2):
+        clicked, anchor, hold, cooldown = update_dwell_click_detector(
+            (500, 400), anchor, hold, cooldown, cfg
+        )
         assert clicked is False
-    clicked, anchor, hold, cooldown = update_dwell_click_detector((505, 404), anchor, hold, cooldown, cfg)
+        assert hold == expected_hold
+
+    clicked, anchor, hold, cooldown = update_dwell_click_detector(
+        (508, 405), anchor, hold, cooldown, cfg
+    )
     assert clicked is True
+    assert hold == 0
     assert cooldown == 4
+
+    clicked, anchor, hold, cooldown = update_dwell_click_detector(
+        (508, 405), anchor, hold, cooldown, cfg
+    )
+    assert clicked is False
+    assert cooldown == 3
+
+    clicked, anchor, hold, cooldown = update_dwell_click_detector(
+        (800, 700), (500, 400), 2, 0, cfg
+    )
+    assert clicked is False
+    assert anchor == (800, 700)
+    assert hold == 1
 
 
 # ---- AC-03: Shuffle Keyboard Keys on Every Click ----
@@ -220,28 +164,32 @@ def test_ac04_word_completed_not_double_counted():
         root.destroy()
 
 
-# ---- AC-05: Pinch Click Indicator & Integrated Side Camera ----
+# ---- AC-05: Finger Click Indicator & Integrated Side Camera ----
 
 def test_ac05_finger_indicator_states():
-    cfg = Config(pinch_confirm_frames=2, pinch_cooldown_frames=6)
+    cfg = Config(finger_dwell_frames=10, finger_cooldown_frames=6)
 
-    missing = describe_finger_indicator(False, config=cfg)
+    missing = describe_finger_indicator(False, 0, 0, False, cfg)
     assert missing["state"] == "MISSING"
+    assert missing["progress"] == 0.0
 
-    armed = describe_finger_indicator(True, was_open=True, config=cfg)
-    assert armed["state"] == "ARMED"
-    assert "pinch" in str(armed["label"]).lower()
+    tracking = describe_finger_indicator(True, 1, 0, False, cfg)
+    assert tracking["state"] == "TRACKING"
+    assert tracking["progress"] == 0.0
 
-    pinching = describe_finger_indicator(True, is_pinching=True, pinch_streak=1, config=cfg)
-    assert pinching["state"] == "PINCHING"
-    assert pinching["progress"] == pytest.approx(0.5)
+    holding = describe_finger_indicator(True, 5, 0, False, cfg)
+    assert holding["state"] == "HOLDING"
+    assert holding["progress"] == pytest.approx(0.5)
+    assert "5/10" in str(holding["label"])
 
-    clicked = describe_finger_indicator(True, clicked=True, cooldown_left=6, config=cfg)
+    clicked = describe_finger_indicator(True, 0, 6, True, cfg)
     assert clicked["state"] == "CLICKED"
-    assert clicked["label"] == "PINCH CLICK!"
+    assert clicked["progress"] == 1.0
+    assert clicked["label"] == "FINGER CLICK!"
 
-    release = describe_finger_indicator(True, latched=True, config=cfg)
-    assert release["state"] == "RELEASE"
+    cooldown = describe_finger_indicator(True, 0, 4, False, cfg)
+    assert cooldown["state"] == "COOLDOWN"
+    assert cooldown["cooldown_left"] == 4
 
 
 def test_ac05_window_indicator_embedded_camera_and_hit_test():
@@ -260,28 +208,21 @@ def test_ac05_window_indicator_embedded_camera_and_hit_test():
     root.withdraw()
     try:
         win = ChaosWindow(root, rng=random.Random(7), fullscreen=False)
-        cfg = Config(pinch_confirm_frames=2)
+        cfg = Config(finger_dwell_frames=10)
 
         win.update_camera_preview(dummy_frame)
         assert win._camera_photo is not None
 
-        win.update_focus_telemetry(
-            (320, 240), (640, 480), (960, 540), (960, 540), 1920, 1080,
-            finger_count=2, pinch_ratio=1.35,
-        )
+        win.update_focus_telemetry((320, 240), (640, 480), (960, 540), (960, 540), 1920, 1080)
         assert "(320, 240)" in win.camera_coords_var.get()
-        assert "2 | 1.35" in win.pinch_coords_var.get()
         assert "(960, 540)" in win.focus_coords_var.get()
+        assert "(960, 540)" in win.mouse_coords_var.get()
 
-        win.update_finger_indicator_ui(
-            describe_finger_indicator(True, is_pinching=True, pinch_streak=1, config=cfg)
-        )
-        assert "PINCHING (1/2)" in win.indicator_var.get()
+        win.update_finger_indicator_ui(describe_finger_indicator(True, 5, 0, False, cfg))
+        assert "HOLDING (5/10)" in win.indicator_var.get()
 
-        win.update_finger_indicator_ui(
-            describe_finger_indicator(True, clicked=True, config=cfg), flash_active=True
-        )
-        assert win.indicator_var.get() == "PINCH CLICK!"
+        win.update_finger_indicator_ui(describe_finger_indicator(True, 0, 6, True, cfg), flash_active=True)
+        assert win.indicator_var.get() == "FINGER CLICK!"
 
         root.geometry("1280x780-3200-3200")
         root.deiconify()
