@@ -1,3 +1,4 @@
+
 # Finger-Track Chaos Keyboard Challenge
 
 A playful fullscreen desktop typing game where you steer the cursor with a single finger on your webcam, hold steady over any key to click, and watch all 26 letter keys shuffle positions after every single click.
@@ -120,10 +121,7 @@ python -m pytest -v
 
 ## Team Members and Contributions
 
-| Team Member | Role | Contribution |
-|---|---|---|
-| [Your Name] | Project Lead & Product Direction | Concept, control design, live webcam testing, and review |
-| [Teammate Name] | [Role] | [Contribution] |
+to be added.
 
 ## AI Usage Disclosure
 
