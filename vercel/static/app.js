@@ -1007,19 +1007,8 @@
         focusCoordsEl.textContent = "Screen Target:   --";
       }
 
-      const dwellClicked = updateDwellDetector(detection.detected ? state.focusPos : null);
-      const isPinching = Boolean(detection.detected && detection.pinching);
-      let pinchClicked = false;
-      if (isPinching && !state.wasPinching && state.cooldownLeft === 0 && state.focusPos) {
-        pinchClicked = true;
-        state.cooldownLeft = Math.max(0, CONFIG.finger_cooldown_frames);
-        state.dwellAnchor = state.focusPos;
-        state.holdFrames = 0;
-        triggerHoverClick(state.focusPos);
-      }
-      state.wasPinching = isPinching;
-
-      if (dwellClicked || pinchClicked) {
+      const clicked = updateDwellDetector(detection.detected ? state.focusPos : null);
+      if (clicked) {
         state.clickFlashLeft = Math.max(1, CONFIG.click_indicator_frames);
       } else if (state.clickFlashLeft > 0) {
         state.clickFlashLeft -= 1;
