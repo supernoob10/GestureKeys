@@ -421,12 +421,17 @@
 
   function smoothCursor(currentPos, targetPos) {
     if (!currentPos) return targetPos;
-    const alpha = Math.min(Math.max(CONFIG.finger_smoothing, 0.01), 1.0);
     const dx = targetPos[0] - currentPos[0];
     const dy = targetPos[1] - currentPos[1];
-    if (Math.abs(dx) <= CONFIG.finger_deadzone_px && Math.abs(dy) <= CONFIG.finger_deadzone_px) {
+    const dist = Math.hypot(dx, dy);
+    if (dist <= CONFIG.finger_deadzone_px) {
       return currentPos;
     }
+    const base = Math.min(Math.max(CONFIG.finger_smoothing, 0.05), 1.0);
+    const low = Math.min(0.18, base);
+    const high = Math.max(0.78, base);
+    const t = Math.min(1.0, dist / 80.0);
+    const alpha = low + (high - low) * t;
     return [
       Math.round(currentPos[0] + dx * alpha),
       Math.round(currentPos[1] + dy * alpha),

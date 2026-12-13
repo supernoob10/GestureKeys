@@ -173,6 +173,40 @@ def smooth_cursor(
     return next_x, next_y
 
 
+def adaptive_smooth_cursor(
+    current_pos: tuple[int, int] | None,
+    target_pos: tuple[int, int],
+    config: Config | None = None,
+    min_smoothing: float = 0.18,
+    max_smoothing: float = 0.78,
+    speed_scale_px: float = 80.0,
+) -> tuple[int, int]:
+    """Smooth cursor movement with speed-adaptive EMA.
+
+    Uses lower smoothing when the finger is nearly still (reducing dwell jitter)
+    and higher smoothing during fast hand motion (reducing lag).
+    """
+    if current_pos is None:
+        return target_pos
+
+    cfg = config or Config()
+    dx = target_pos[0] - current_pos[0]
+    dy = target_pos[1] - current_pos[1]
+    dist = math.hypot(dx, dy)
+    if dist <= cfg.finger_deadzone_px:
+        return current_pos
+
+    base = min(max(cfg.finger_smoothing, 0.05), 1.0)
+    low = min(min_smoothing, base)
+    high = max(max_smoothing, base)
+    t = min(1.0, dist / max(1.0, speed_scale_px))
+    alpha = low + (high - low) * t
+    return (
+        int(round(current_pos[0] + dx * alpha)),
+        int(round(current_pos[1] + dy * alpha)),
+    )
+
+
 def update_dwell_click_detector(
     finger_pos: tuple[int, int] | None,
     anchor_pos: tuple[int, int] | None,

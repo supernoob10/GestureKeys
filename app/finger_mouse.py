@@ -24,7 +24,7 @@ from .logic import (
     camera_tracking_bounds,
     describe_finger_indicator,
     map_finger_to_screen,
-    smooth_cursor,
+    adaptive_smooth_cursor,
     update_dwell_click_detector,
 )
 
@@ -103,9 +103,13 @@ def detect_fingertip(
         return None
 
     hx, hy, hw, hh = cv2.boundingRect(best)
-    # Topmost contour vertex is the raised fingertip.
-    top_idx = int(best[:, :, 1].argmin())
-    tip_x, tip_y = int(best[top_idx][0][0]), int(best[top_idx][0][1])
+    # Use the median X of the top band of the contour to avoid single-pixel tip jitter.
+    pts = best[:, 0, :]
+    min_y = int(pts[:, 1].min())
+    top_band_px = max(6, int(hh * 0.06))
+    top_pts = pts[pts[:, 1] <= min_y + top_band_px]
+    tip_x = int(round(float(np.median(top_pts[:, 0])))) if len(top_pts) > 0 else int(pts[int(pts[:, 1].argmin()), 0])
+    tip_y = min_y
 
     return FingerReading(
         tip_px=(tip_x, tip_y),
@@ -241,7 +245,7 @@ class FingerMouseTracker:
                 config=self.config,
                 target_rect=target_rect,
             )
-            self.focus_pos = smooth_cursor(self.focus_pos, target_screen, config=self.config)
+            self.focus_pos = adaptive_smooth_cursor(self.focus_pos, target_screen, config=self.config)
             if move_cursor:
                 try:
                     self._pyautogui.moveTo(self.focus_pos[0], self.focus_pos[1])

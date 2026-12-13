@@ -261,6 +261,18 @@ def test_smooth_cursor_applies_ema_and_deadzone():
     assert smooth_cursor((500, 300), (700, 500), cfg) == (600, 400)
 
 
+def test_adaptive_smooth_cursor_scales_with_speed():
+    from app.logic import adaptive_smooth_cursor
+
+    cfg = Config(finger_smoothing=0.45, finger_deadzone_px=3)
+    assert adaptive_smooth_cursor(None, (500, 300), cfg) == (500, 300)
+    assert adaptive_smooth_cursor((500, 300), (502, 301), cfg) == (500, 300)
+    slow = adaptive_smooth_cursor((500, 300), (510, 300), cfg)
+    fast = adaptive_smooth_cursor((500, 300), (600, 300), cfg)
+    # Slow movement uses lower alpha than fast movement
+    assert (slow[0] - 500) / 10.0 < (fast[0] - 500) / 100.0
+
+
 # ---- Flask companion endpoints ----
 
 @pytest.fixture
