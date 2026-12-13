@@ -36,6 +36,16 @@
           <span id="chaos-toggle-text" class="toggle-text">Shuffle Chaos ON</span>
         </label>
 
+        <label class="toggle-wrap" data-finger-target="auto-next-toggle">
+          <input id="auto-next-toggle" type="checkbox" checked>
+          <span class="toggle-text toggle-sub">Auto-Next</span>
+        </label>
+
+        <label class="toggle-wrap" data-finger-target="sound-toggle">
+          <input id="sound-toggle" type="checkbox" checked>
+          <span class="toggle-text toggle-sub">Sound ON</span>
+        </label>
+
         <button id="finger-btn" class="btn btn-green" type="button" data-finger-target="finger-toggle">
           Start Finger Control
         </button>
@@ -61,7 +71,10 @@
       </div>
 
       <div class="challenge-box">
-        <div id="challenge-label" class="challenge-target">TARGET WORD: CHAOS (0/5 matched)</div>
+        <div class="challenge-top-row">
+          <div id="challenge-label" class="challenge-target">TARGET WORD: CHAOS (0/5 matched)</div>
+          <div id="timer-label" class="challenge-timer">Time: 0.0s | Best: --</div>
+        </div>
         <div id="typed-label" class="challenge-typed">TYPED: _</div>
       </div>
 
@@ -104,10 +117,24 @@
             <option value="bright">Bright Pointer / Light</option>
           </select>
         </label>
-        <label class="option-check">
-          <input id="mask-face-toggle" type="checkbox" checked>
-          <span>Exclude center face zone</span>
+        <label class="option-row">
+          <span>Hold Frames: <strong id="dwell-val">12</strong></span>
+          <input id="dwell-slider" type="range" min="4" max="24" step="1" value="12">
         </label>
+        <label class="option-row">
+          <span>Smoothing: <strong id="smooth-val">0.45</strong></span>
+          <input id="smooth-slider" type="range" min="0.15" max="0.90" step="0.05" value="0.45">
+        </label>
+        <div class="option-actions">
+          <label class="option-check">
+            <input id="mask-face-toggle" type="checkbox" checked>
+            <span>Exclude center face</span>
+          </label>
+          <button id="reset-cal-btn" class="btn-mini" type="button" title="Reset skin calibration to defaults">
+            Reset Skin
+          </button>
+        </div>
+        <div id="cal-hint" class="cal-hint">Tip: Click your finger in the camera box to calibrate skin tone.</div>
       </div>
 
       <div class="telemetry-box">

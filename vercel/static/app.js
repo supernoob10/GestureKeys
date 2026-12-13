@@ -48,6 +48,20 @@
     cooldownLeft: 0,
     clickFlashLeft: 0,
     hoveredEl: null,
+    wordStartMs: null,
+    timerIntervalId: null,
+    autoNextTimeoutId: null,
+    skinBounds: {
+      yMin: 45,
+      crMin: 133,
+      crMax: 173,
+      cbMin: 77,
+      cbMax: 127,
+      hMax: 25,
+      sMin: 30,
+      sMax: 225,
+      vMin: 50,
+    },
   };
 
   // DOM references
@@ -60,12 +74,15 @@
   const backspaceBtn = document.getElementById("backspace-btn");
   const chaosToggle = document.getElementById("chaos-toggle");
   const chaosToggleText = document.getElementById("chaos-toggle-text");
+  const autoNextToggle = document.getElementById("auto-next-toggle");
+  const soundToggle = document.getElementById("sound-toggle");
   const fingerBtn = document.getElementById("finger-btn");
   const clearBtn = document.getElementById("clear-btn");
   const nextWordBtn = document.getElementById("next-word-btn");
   const fullscreenBtn = document.getElementById("fullscreen-btn");
   const statsLabel = document.getElementById("stats-label");
   const challengeLabel = document.getElementById("challenge-label");
+  const timerLabel = document.getElementById("timer-label");
   const typedLabel = document.getElementById("typed-label");
   const statusLabel = document.getElementById("status-label");
 
@@ -79,6 +96,12 @@
   const cameraPlaceholder = document.getElementById("camera-placeholder");
   const trackerModeSelect = document.getElementById("tracker-mode");
   const maskFaceToggle = document.getElementById("mask-face-toggle");
+  const dwellSlider = document.getElementById("dwell-slider");
+  const dwellVal = document.getElementById("dwell-val");
+  const smoothSlider = document.getElementById("smooth-slider");
+  const smoothVal = document.getElementById("smooth-val");
+  const resetCalBtn = document.getElementById("reset-cal-btn");
+  const calHint = document.getElementById("cal-hint");
 
   const cameraCoordsEl = document.getElementById("camera-coords");
   const focusCoordsEl = document.getElementById("focus-coords");
@@ -97,6 +120,88 @@
   procCanvas.width = PROC_W;
   procCanvas.height = PROC_H;
   const procCtx = procCanvas.getContext("2d", { willReadFrequently: true });
+
+  // ---- Web Audio API sound effects (zero dependencies) ----
+  let audioCtx = null;
+
+  function playTone(freq, durationSec, type = "sine", gainVal = 0.08) {
+    if (!soundToggle || !soundToggle.checked) return;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return;
+    if (!audioCtx) {
+      audioCtx = new AudioCtor();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationSec);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + durationSec);
+  }
+
+  function playWinFanfare() {
+    playTone(523.25, 0.12, "triangle", 0.1);
+    setTimeout(() => playTone(659.25, 0.12, "triangle", 0.1), 90);
+    setTimeout(() => playTone(783.99, 0.22, "triangle", 0.11), 180);
+  }
+
+  // ---- Timer & localStorage best-time tracking ----
+  function getBestTime(word) {
+    try {
+      const raw = localStorage.getItem(`gk_best_${word}`);
+      return raw ? parseFloat(raw) : null;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function saveBestTime(word, seconds) {
+    try {
+      const prev = getBestTime(word);
+      if (prev === null || seconds < prev) {
+        localStorage.setItem(`gk_best_${word}`, seconds.toFixed(1));
+        return true;
+      }
+    } catch (_e) {
+      // Ignore storage errors in private browsing
+    }
+    return false;
+  }
+
+  function updateTimerDisplay() {
+    const elapsed = state.wordStartMs ? (performance.now() - state.wordStartMs) / 1000 : 0;
+    const best = getBestTime(state.targetWord);
+    const bestStr = best !== null ? `${best.toFixed(1)}s` : "--";
+    timerLabel.textContent = `Time: ${elapsed.toFixed(1)}s | Best: ${bestStr}`;
+  }
+
+  function startWordTimerIfNeeded() {
+    if (state.wordStartMs !== null) return;
+    state.wordStartMs = performance.now();
+    if (state.timerIntervalId === null) {
+      state.timerIntervalId = setInterval(updateTimerDisplay, 100);
+    }
+  }
+
+  function stopWordTimer() {
+    if (state.timerIntervalId !== null) {
+      clearInterval(state.timerIntervalId);
+      state.timerIntervalId = null;
+    }
+  }
+
+  function resetWordTimer() {
+    stopWordTimer();
+    state.wordStartMs = null;
+    updateTimerDisplay();
+  }
 
   function shuffleArray(items) {
     const copy = [...items];
@@ -180,9 +285,27 @@
     if (progress.completed && !state.wordAwarded) {
       state.wordsCompleted += 1;
       state.wordAwarded = true;
-      statusLabel.textContent = `WORD COMPLETE: ${state.targetWord}! Click 'Next Word' or keep playing!`;
+      stopWordTimer();
+      const elapsed = state.wordStartMs ? (performance.now() - state.wordStartMs) / 1000 : 0;
+      const isNewBest = state.wordStartMs ? saveBestTime(state.targetWord, elapsed) : false;
+      updateTimerDisplay();
+      playWinFanfare();
+      const bestMsg = isNewBest ? " (NEW BEST!)" : "";
+      statusLabel.textContent = `WORD COMPLETE: ${selfTarget()} in ${elapsed.toFixed(1)}s${bestMsg}!`;
       statsLabel.textContent = `Clicks: ${state.clickCount} | Words Won: ${state.wordsCompleted}`;
+
+      if (autoNextToggle && autoNextToggle.checked) {
+        if (state.autoNextTimeoutId) clearTimeout(state.autoNextTimeoutId);
+        state.autoNextTimeoutId = setTimeout(() => {
+          state.autoNextTimeoutId = null;
+          nextWord();
+        }, 1500);
+      }
     }
+  }
+
+  function selfTarget() {
+    return state.targetWord;
   }
 
   function escapeHtml(str) {
@@ -193,6 +316,8 @@
   }
 
   function onKeyClick(buttonIndex) {
+    startWordTimerIfNeeded();
+    playTone(540, 0.06, "sine", 0.07);
     const letter = state.keyOrder[buttonIndex];
     state.typedText += letter;
     state.clickCount += 1;
@@ -207,6 +332,8 @@
   }
 
   function onSpaceClick() {
+    startWordTimerIfNeeded();
+    playTone(420, 0.05, "sine", 0.06);
     state.typedText += " ";
     state.clickCount += 1;
     shuffleKeysIfEnabled();
@@ -214,6 +341,7 @@
   }
 
   function onBackspaceClick() {
+    playTone(280, 0.06, "triangle", 0.06);
     state.typedText = state.typedText.slice(0, -1);
     state.clickCount += 1;
     shuffleKeysIfEnabled();
@@ -221,19 +349,29 @@
   }
 
   function nextWord() {
+    if (state.autoNextTimeoutId) {
+      clearTimeout(state.autoNextTimeoutId);
+      state.autoNextTimeoutId = null;
+    }
     state.wordIndex = (state.wordIndex + 1) % CHALLENGE_WORDS.length;
     state.targetWord = CHALLENGE_WORDS[state.wordIndex];
     state.typedText = "";
     state.wordAwarded = false;
+    resetWordTimer();
     statusLabel.textContent = `New challenge word: ${state.targetWord}`;
     refreshChallenge();
   }
 
   function clearText() {
+    if (state.autoNextTimeoutId) {
+      clearTimeout(state.autoNextTimeoutId);
+      state.autoNextTimeoutId = null;
+    }
     state.typedText = "";
     state.clickCount = 0;
     state.scrambledClicks = 0;
     state.wordAwarded = false;
+    resetWordTimer();
     statusLabel.textContent = "Cleared! Click any key or hold your finger steady over a key.";
     refreshChallenge();
   }
@@ -408,11 +546,12 @@
             mask[idx] = 1;
           }
         } else {
-          // YCrCb + HSV skin segmentation matching app/finger_mouse.py
+          // YCrCb + HSV skin segmentation (default or calibrated)
+          const sb = state.skinBounds;
           const Y = 0.299 * r + 0.587 * g + 0.114 * b;
           const Cr = (r - Y) * 0.713 + 128;
           const Cb = (b - Y) * 0.564 + 128;
-          if (Y < 45 || Cr < 133 || Cr > 173 || Cb < 77 || Cb > 127) {
+          if (Y < sb.yMin || Cr < sb.crMin || Cr > sb.crMax || Cb < sb.cbMin || Cb > sb.cbMax) {
             continue;
           }
 
@@ -433,7 +572,7 @@
             if (h < 0) h += 360;
           }
           const h180 = h / 2;
-          if (h180 >= 0 && h180 <= 25 && s >= 30 && s <= 225 && v >= 50) {
+          if (h180 >= 0 && h180 <= sb.hMax && s >= sb.sMin && s <= sb.sMax && v >= sb.vMin) {
             mask[idx] = 1;
           }
         }
@@ -904,6 +1043,72 @@
   spaceBtn.addEventListener("click", onSpaceClick);
   backspaceBtn.addEventListener("click", onBackspaceClick);
 
+  dwellSlider.addEventListener("input", () => {
+    const val = parseInt(dwellSlider.value, 10);
+    CONFIG.finger_dwell_frames = val;
+    dwellVal.textContent = String(val);
+  });
+
+  smoothSlider.addEventListener("input", () => {
+    const val = parseFloat(smoothSlider.value);
+    CONFIG.finger_smoothing = val;
+    smoothVal.textContent = val.toFixed(2);
+  });
+
+  resetCalBtn.addEventListener("click", () => {
+    state.skinBounds = {
+      yMin: 45,
+      crMin: 133,
+      crMax: 173,
+      cbMin: 77,
+      cbMax: 127,
+      hMax: 25,
+      sMin: 30,
+      sMax: 225,
+      vMin: 50,
+    };
+    calHint.textContent = "Skin calibration reset to default YCrCb + HSV.";
+  });
+
+  cameraCanvas.addEventListener("click", (ev) => {
+    if (!state.fingerActive || webcamVideo.readyState < 2) return;
+    const rect = cameraCanvas.getBoundingClientRect();
+    const px = Math.floor(((ev.clientX - rect.left) / rect.width) * PROC_W);
+    const py = Math.floor(((ev.clientY - rect.top) / rect.height) * PROC_H);
+    const img = procCtx.getImageData(
+      Math.max(0, Math.min(PROC_W - 5, px - 2)),
+      Math.max(0, Math.min(PROC_H - 5, py - 2)),
+      5,
+      5
+    ).data;
+
+    let sumCr = 0;
+    let sumCb = 0;
+    const count = img.length / 4;
+    for (let i = 0; i < img.length; i += 4) {
+      const r = img[i];
+      const g = img[i + 1];
+      const b = img[i + 2];
+      const Y = 0.299 * r + 0.587 * g + 0.114 * b;
+      sumCr += (r - Y) * 0.713 + 128;
+      sumCb += (b - Y) * 0.564 + 128;
+    }
+    const avgCr = sumCr / count;
+    const avgCb = sumCb / count;
+    state.skinBounds = {
+      yMin: 35,
+      crMin: Math.max(100, Math.round(avgCr - 22)),
+      crMax: Math.min(200, Math.round(avgCr + 22)),
+      cbMin: Math.max(55, Math.round(avgCb - 22)),
+      cbMax: Math.min(155, Math.round(avgCb + 22)),
+      hMax: 35,
+      sMin: 20,
+      sMax: 240,
+      vMin: 40,
+    };
+    calHint.textContent = `Calibrated skin (Cr:${Math.round(avgCr)}, Cb:${Math.round(avgCb)}).`;
+  });
+
   // Physical keyboard support for quick testing without camera
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -927,5 +1132,6 @@
   // Initial render
   buildKeyboard();
   refreshChallenge();
+  updateTimerDisplay();
   drawRadar(null, 1, 1);
 })();
