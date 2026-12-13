@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finger-Track Chaos Keyboard Challenge</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div id="finger-cursor" class="finger-cursor hidden" aria-hidden="true">
+    <svg class="cursor-ring" viewBox="0 0 44 44">
+      <circle class="cursor-ring-bg" cx="22" cy="22" r="18"></circle>
+      <circle id="cursor-ring-progress" class="cursor-ring-fg" cx="22" cy="22" r="18"></circle>
+    </svg>
+    <div class="cursor-dot"></div>
+  </div>
+
+  <main class="app-shell">
+    <section class="left-pane">
+      <header class="header">
+        <div class="title-group">
+          <h1>Finger-Track Chaos Keyboard</h1>
+          <span class="badge-web">Web Edition</span>
+        </div>
+        <div class="right-header">
+          <span id="stats-label" class="stats-label">Clicks: 0 | Words Won: 0</span>
+          <button id="fullscreen-btn" class="btn btn-muted" type="button" data-finger-target="fullscreen">
+            Fullscreen
+          </button>
+        </div>
+      </header>
+
+      <div class="controls-bar">
+        <label class="toggle-wrap" data-finger-target="chaos-toggle">
+          <input id="chaos-toggle" type="checkbox" checked>
+          <span id="chaos-toggle-text" class="toggle-text">Shuffle Chaos ON</span>
+        </label>
+
+        <button id="finger-btn" class="btn btn-green" type="button" data-finger-target="finger-toggle">
+          Start Finger Control
+        </button>
+
+        <div class="controls-right">
+          <button id="clear-btn" class="btn btn-red" type="button" data-finger-target="clear">
+            Clear
+          </button>
+          <button id="next-word-btn" class="btn btn-blue-muted" type="button" data-finger-target="next-word">
+            Next Word
+          </button>
+        </div>
+      </div>
+
+      <div class="indicator-bar">
+        <div id="indicator-badge" class="indicator-badge state-off">FINGER CONTROL OFF</div>
+        <div class="indicator-track">
+          <span id="indicator-led" class="indicator-led"></span>
+          <div class="indicator-bar-bg">
+            <div id="indicator-bar-fill" class="indicator-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="challenge-box">
+        <div id="challenge-label" class="challenge-target">TARGET WORD: CHAOS (0/5 matched)</div>
+        <div id="typed-label" class="challenge-typed">TYPED: _</div>
+      </div>
+
+      <div id="keyboard-frame" class="keyboard-frame">
+        <div class="key-row row-10" id="row-0"></div>
+        <div class="key-row row-9" id="row-1"></div>
+        <div class="key-row row-7" id="row-2"></div>
+        <div class="action-row">
+          <button id="space-btn" class="key-btn action-space" type="button" data-finger-target="space">
+            SPACE
+          </button>
+          <button id="backspace-btn" class="key-btn action-backspace" type="button" data-finger-target="backspace">
+            BACKSPACE
+          </button>
+        </div>
+      </div>
+
+      <div id="status-label" class="status-bar">
+        Click any key or start Finger Control to steer with your webcam and hold steady to click!
+      </div>
+    </section>
+
+    <aside class="side-pane">
+      <h2 class="side-title">Live Camera &amp; Finger Focus</h2>
+
+      <div class="camera-box">
+        <video id="webcam-video" playsinline muted autoplay class="hidden-video"></video>
+        <canvas id="camera-canvas" width="382" height="286"></canvas>
+        <div id="camera-placeholder" class="camera-placeholder">
+          <p><strong>Camera Off</strong></p>
+          <p>Click <em>Start Finger Control</em> and point your finger inside the camera box to steer &amp; hold-click.</p>
+        </div>
+      </div>
+
+      <div class="tracker-options">
+        <label class="option-row">
+          <span>Tracker:</span>
+          <select id="tracker-mode">
+            <option value="skin" selected>Skin Finger (YCrCb+HSV)</option>
+            <option value="bright">Bright Pointer / Light</option>
+          </select>
+        </label>
+        <label class="option-check">
+          <input id="mask-face-toggle" type="checkbox" checked>
+          <span>Exclude center face zone</span>
+        </label>
+      </div>
+
+      <div class="telemetry-box">
+        <div id="camera-coords" class="tele-line tele-gold">Finger (Camera): --</div>
+        <div id="focus-coords" class="tele-line tele-green">Screen Target:   --</div>
+        <div id="hover-coords" class="tele-line tele-blue">Hovered Target:  --</div>
+      </div>
+
+      <h3 class="radar-title">Screen Focus Map</h3>
+      <div class="radar-wrap">
+        <canvas id="radar-canvas" width="380" height="190"></canvas>
+      </div>
+
+      <p class="side-footer">
+        Hold finger steady over any key to click &bull; Mouse/touch &amp; physical keys also work anytime.
+      </p>
+    </aside>
+  </main>
+
+  <script>
+    window.__INITIAL_STATE__ = {
+      challengeWords: {{ challenge_words | tojson }},
+      qwertyLetters: {{ qwerty_letters | tojson }},
+      config: {{ config | tojson }}
+    };
+  </script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

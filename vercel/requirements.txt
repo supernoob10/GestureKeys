@@ -1,0 +1,2 @@
+# Lightweight web-only dependencies for Vercel serverless deployment.
+flask==3.1.3
