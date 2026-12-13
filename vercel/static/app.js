@@ -50,7 +50,8 @@
     hoveredEl: null,
     mpHands: null,
     mpBusy: false,
-    mpDetection: { detected: false, tipX: 0, tipY: 0, box: null },
+    mpDetection: { detected: false, tipX: 0, tipY: 0, box: null, pinching: false },
+    wasPinching: false,
     wordStartMs: null,
     timerIntervalId: null,
     autoNextTimeoutId: null,
@@ -940,10 +941,14 @@
                 if (py < minY) minY = py;
                 if (py > maxY) maxY = py;
               }
+              const pinchDist = lm[4]
+                ? Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y)
+                : 1.0;
               state.mpDetection = {
                 detected: true,
                 tipX,
                 tipY,
+                pinching: pinchDist < 0.055,
                 box: [
                   Math.max(0, minX),
                   Math.max(0, minY),
@@ -952,7 +957,7 @@
                 ],
               };
             } else {
-              state.mpDetection = { detected: false, tipX: 0, tipY: 0, box: null };
+              state.mpDetection = { detected: false, tipX: 0, tipY: 0, box: null, pinching: false };
             }
           });
         }
@@ -990,8 +995,19 @@
         focusCoordsEl.textContent = "Screen Target:   --";
       }
 
-      const clicked = updateDwellDetector(detection.detected ? state.focusPos : null);
-      if (clicked) {
+      const dwellClicked = updateDwellDetector(detection.detected ? state.focusPos : null);
+      const isPinching = Boolean(detection.detected && detection.pinching);
+      let pinchClicked = false;
+      if (isPinching && !state.wasPinching && state.cooldownLeft === 0 && state.focusPos) {
+        pinchClicked = true;
+        state.cooldownLeft = Math.max(0, CONFIG.finger_cooldown_frames);
+        state.dwellAnchor = state.focusPos;
+        state.holdFrames = 0;
+        triggerHoverClick(state.focusPos);
+      }
+      state.wasPinching = isPinching;
+
+      if (dwellClicked || pinchClicked) {
         state.clickFlashLeft = Math.max(1, CONFIG.click_indicator_frames);
       } else if (state.clickFlashLeft > 0) {
         state.clickFlashLeft -= 1;
