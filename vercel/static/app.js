@@ -902,9 +902,11 @@
 
   function processCameraFrame(nowMs) {
     if (!state.fingerActive) return;
+    state.rafId = requestAnimationFrame(processCameraFrame);
 
     if (nowMs - state.lastFrameMs >= 33 && webcamVideo.readyState >= 2) {
       state.lastFrameMs = nowMs;
+      try {
 
       // Mirror video into offscreen analysis canvas
       procCtx.save();
@@ -1039,10 +1041,10 @@
         triggerElementClick(hovered);
       } else if (clicked) {
         statusLabel.textContent = `Finger click at (${state.focusPos[0]}, ${state.focusPos[1]}) (aim over a key to type)`;
+      } catch (err) {
+        console.error("Camera frame error:", err);
       }
     }
-
-    state.rafId = requestAnimationFrame(processCameraFrame);
   }
 
   async function startFingerTracking() {
