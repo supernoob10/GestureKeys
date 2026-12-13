@@ -48,6 +48,9 @@
     cooldownLeft: 0,
     clickFlashLeft: 0,
     hoveredEl: null,
+    mpHands: null,
+    mpBusy: false,
+    mpDetection: { detected: false, tipX: 0, tipY: 0, box: null },
     wordStartMs: null,
     timerIntervalId: null,
     autoNextTimeoutId: null,
@@ -910,7 +913,59 @@
       procCtx.restore();
 
       const imageData = procCtx.getImageData(0, 0, PROC_W, PROC_H);
-      const detection = detectFingertip(imageData);
+      let detection;
+      if (trackerModeSelect.value === "index" && typeof window.Hands === "function") {
+        if (!state.mpHands) {
+          state.mpHands = new window.Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+          });
+          state.mpHands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 0,
+            minDetectionConfidence: 0.6,
+            minTrackingConfidence: 0.5,
+          });
+          state.mpHands.onResults((results) => {
+            state.mpBusy = false;
+            const lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
+            if (lm && lm[8]) {
+              const tipX = Math.max(0, Math.min(PROC_W - 1, Math.round(lm[8].x * PROC_W)));
+              const tipY = Math.max(0, Math.min(PROC_H - 1, Math.round(lm[8].y * PROC_H)));
+              let minX = PROC_W, minY = PROC_H, maxX = 0, maxY = 0;
+              for (const p of lm) {
+                const px = Math.round(p.x * PROC_W);
+                const py = Math.round(p.y * PROC_H);
+                if (px < minX) minX = px;
+                if (px > maxX) maxX = px;
+                if (py < minY) minY = py;
+                if (py > maxY) maxY = py;
+              }
+              state.mpDetection = {
+                detected: true,
+                tipX,
+                tipY,
+                box: [
+                  Math.max(0, minX),
+                  Math.max(0, minY),
+                  Math.max(1, maxX - minX),
+                  Math.max(1, maxY - minY),
+                ],
+              };
+            } else {
+              state.mpDetection = { detected: false, tipX: 0, tipY: 0, box: null };
+            }
+          });
+        }
+        if (!state.mpBusy) {
+          state.mpBusy = true;
+          state.mpHands.send({ image: procCanvas }).catch(() => {
+            state.mpBusy = false;
+          });
+        }
+        detection = state.mpDetection;
+      } else {
+        detection = detectFingertip(imageData);
+      }
 
       const vw = window.innerWidth;
       const vh = window.innerHeight;

@@ -113,7 +113,8 @@
         <label class="option-row">
           <span>Tracker:</span>
           <select id="tracker-mode">
-            <option value="skin" selected>Skin Finger (YCrCb+HSV)</option>
+            <option value="index" selected>Index Finger (AI Landmarks)</option>
+            <option value="skin">Skin Finger (YCrCb+HSV)</option>
             <option value="bright">Bright Pointer / Light</option>
           </select>
         </label>
@@ -161,6 +162,7 @@
       config: {{ config | tojson }}
     };
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
