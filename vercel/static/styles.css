@@ -401,18 +401,23 @@ body {
   border: 1px solid #283044;
 }
 
-.hidden-video {
+#webcam-video {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
 }
 
 #camera-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  z-index: 2;
 }
 
 .camera-placeholder {

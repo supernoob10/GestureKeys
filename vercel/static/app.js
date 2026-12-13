@@ -796,12 +796,8 @@
     const cw = cameraCanvas.width;
     const ch = cameraCanvas.height;
 
-    // Mirrored webcam feed
-    cameraCtx.save();
-    cameraCtx.translate(cw, 0);
-    cameraCtx.scale(-1, 1);
-    cameraCtx.drawImage(webcamVideo, 0, 0, cw, ch);
-    cameraCtx.restore();
+    // Transparent overlay over the live <video> element
+    cameraCtx.clearRect(0, 0, cw, ch);
 
     const scaleX = cw / PROC_W;
     const scaleY = ch / PROC_H;
