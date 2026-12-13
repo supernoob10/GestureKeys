@@ -37,6 +37,7 @@ def create_app(config: Config | None = None) -> Flask:
     counts = {"total": 0, "scrambled": 0}
 
     @app.get("/")
+    @app.get("/api/index")
     def index():
         return render_template(
             "index.html",

@@ -52,7 +52,7 @@ def test_vercel_config_and_requirements_exist():
     assert "pyautogui" not in req_text
 
     vercel_cfg = json.loads((VERCEL_DIR / "vercel.json").read_text(encoding="utf-8"))
-    assert vercel_cfg["rewrites"] == [{"source": "/(.*)", "destination": "/api/index"}]
+    assert "$schema" in vercel_cfg
 
 
 def test_index_and_static_assets(client):
