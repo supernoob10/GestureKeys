@@ -944,14 +944,18 @@
                   if (py < minY) minY = py;
                   if (py > maxY) maxY = py;
                 }
-                const pinchDist = lm[4]
+                const rawPinch = lm[4]
                   ? Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y)
                   : 1.0;
+                const handScale = lm[0] && lm[9]
+                  ? Math.max(0.05, Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y))
+                  : 0.2;
+                const pinchRatio = rawPinch / handScale;
                 state.mpDetection = {
                   detected: true,
                   tipX,
                   tipY,
-                  pinching: pinchDist < 0.055,
+                  pinching: pinchRatio < 0.45,
                   box: [
                     Math.max(0, minX),
                     Math.max(0, minY),
