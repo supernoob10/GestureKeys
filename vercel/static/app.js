@@ -1041,6 +1041,7 @@
         triggerElementClick(hovered);
       } else if (clicked) {
         statusLabel.textContent = `Finger click at (${state.focusPos[0]}, ${state.focusPos[1]}) (aim over a key to type)`;
+      }
       } catch (err) {
         console.error("Camera frame error:", err);
       }
