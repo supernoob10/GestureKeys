@@ -22,9 +22,11 @@ import numpy as np
 from .logic import (
     Config,
     camera_tracking_bounds,
+    describe_brightness,
     describe_finger_indicator,
     map_finger_to_screen,
     adaptive_smooth_cursor,
+    recommended_gamma,
     update_dwell_click_detector,
 )
 
@@ -38,16 +40,84 @@ class FingerReading:
     contour: np.ndarray | None = None
 
 
+def frame_mean_luma(frame: np.ndarray) -> float:
+    """Return the mean grayscale luma (0-255) of a camera frame, or 0 if unusable."""
+    if frame is None:
+        return 0.0
+    arr = np.asarray(frame)
+    if arr.size == 0:
+        return 0.0
+    if arr.ndim == 2:
+        return float(arr.mean())
+    if arr.ndim != 3 or arr.shape[2] < 3:
+        return 0.0
+    return float(cv2.cvtColor(arr, cv2.COLOR_BGR2GRAY).mean())
+
+
+def normalize_frame_brightness(
+    frame: np.ndarray,
+    config: Config | None = None,
+    mean_luma: float | None = None,
+) -> np.ndarray:
+    """Auto-calibrate a frame's brightness for skin segmentation.
+
+    Applies the gamma recommended for the frame's mean luma (moving it toward
+    ``Config.brightness_target``). On dark/bright frames it additionally
+    applies CLAHE on the LAB lightness channel to even out local lighting
+    (hand in shadow, bright background), plus a median blur on dark frames to
+    suppress noise amplified by brightening; normal-light frames skip those
+    heavier steps. Chroma is preserved, so skin hue is unchanged; the input
+    frame is never mutated and the output has the same shape, so detected
+    coordinates stay valid. ``mean_luma`` may be a temporally smoothed
+    estimate from the tracker.
+    """
+    if frame is None:
+        return frame
+    arr = np.asarray(frame)
+    if arr.size == 0 or arr.ndim != 3 or arr.shape[2] < 3:
+        return frame
+
+    cfg = config or Config()
+    luma = frame_mean_luma(arr) if mean_luma is None else float(mean_luma)
+    gamma = recommended_gamma(
+        luma,
+        target=cfg.brightness_target,
+        gamma_min=cfg.gamma_min,
+        gamma_max=cfg.gamma_max,
+    )
+
+    out = arr
+    if abs(gamma - 1.0) > 0.02:
+        lut = np.clip(((np.arange(256) / 255.0) ** gamma) * 255.0, 0, 255).astype(np.uint8)
+        out = cv2.LUT(out, lut)
+
+    if luma < cfg.dark_luma_threshold or luma > cfg.bright_luma_threshold:
+        lab = cv2.cvtColor(out, cv2.COLOR_BGR2LAB)
+        light, ch_a, ch_b = cv2.split(lab)
+        light = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(light)
+        out = cv2.cvtColor(cv2.merge((light, ch_a, ch_b)), cv2.COLOR_LAB2BGR)
+
+    if luma < cfg.dark_luma_threshold:
+        out = cv2.medianBlur(out, 5)
+    return out
+
+
 def detect_fingertip(
     bgr_frame: np.ndarray,
     face_cascade: cv2.CascadeClassifier | None = None,
     min_hand_area: int = 1200,
+    config: Config | None = None,
+    mean_luma_hint: float | None = None,
 ) -> FingerReading | None:
     """Detect the fingertip ``(x, y)`` in a BGR camera frame.
 
-    Uses YCrCb + HSV skin segmentation, masks out detected faces so a user's
-    face isn't mistaken for their hand, and selects the topmost point of the
-    largest hand contour as the pointing fingertip.
+    The frame is first auto-calibrated for brightness (unless
+    ``config.auto_brightness`` is False) so the fixed skin thresholds below
+    behave the same in dark and bright rooms. Detection then uses YCrCb + HSV
+    skin segmentation, masks out detected faces so a user's face isn't
+    mistaken for their hand, and selects the topmost point of the largest
+    hand contour as the pointing fingertip. ``mean_luma_hint`` lets the
+    tracker pass a temporally smoothed luma estimate to avoid flicker.
     """
     if bgr_frame is None or bgr_frame.size == 0:
         return None
@@ -55,6 +125,10 @@ def detect_fingertip(
     frame = np.asarray(bgr_frame)
     if frame.ndim != 3 or frame.shape[2] < 3:
         return None
+
+    cfg = config or Config()
+    if cfg.auto_brightness:
+        frame = normalize_frame_brightness(frame, config=cfg, mean_luma=mean_luma_hint)
 
     blurred = cv2.GaussianBlur(frame, (5, 5), 0)
     ycrcb = cv2.cvtColor(blurred, cv2.COLOR_BGR2YCrCb)
@@ -198,6 +272,9 @@ class FingerMouseTracker:
         self.hold_frames = 0
         self.cooldown_left = 0
         self.click_flash_left = 0
+        # Temporally smoothed frame luma so auto-brightness gamma doesn't
+        # flicker frame-to-frame as the hand moves through the picture.
+        self._frame_luma_ema: float | None = None
 
         self.face_cascade = cv2.CascadeClassifier(
             cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
@@ -226,10 +303,20 @@ class FingerMouseTracker:
         frame_h, frame_w = frame.shape[:2]
         self.frame_size = (frame_w, frame_h)
 
+        raw_luma = frame_mean_luma(frame)
+        alpha = min(max(self.config.brightness_smoothing, 0.01), 1.0)
+        if self._frame_luma_ema is None:
+            self._frame_luma_ema = raw_luma
+        else:
+            self._frame_luma_ema = (1.0 - alpha) * self._frame_luma_ema + alpha * raw_luma
+        brightness = describe_brightness(self._frame_luma_ema, config=self.config)
+
         reading = detect_fingertip(
             frame,
             face_cascade=self.face_cascade,
             min_hand_area=self.config.min_hand_area,
+            config=self.config,
+            mean_luma_hint=self._frame_luma_ema,
         )
         finger_detected = reading is not None
 
@@ -315,7 +402,9 @@ class FingerMouseTracker:
         cv2.putText(frame, status, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (240, 240, 240), 2)
         cv2.putText(
             frame,
-            f"Camera {frame_w}x{frame_h} -> Screen {self.screen_w}x{self.screen_h}",
+            f"Camera {frame_w}x{frame_h} -> Screen {self.screen_w}x{self.screen_h}"
+            f" | {str(brightness['band']).upper()} luma {self._frame_luma_ema:.0f}"
+            f" gamma {float(brightness['gamma']):.2f}",
             (12, frame_h - 12),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.48,
@@ -335,6 +424,8 @@ class FingerMouseTracker:
             "focus_pos": self.focus_pos,
             "mouse_pos": self.mouse_pos,
             "status": status,
+            "frame_luma": self._frame_luma_ema,
+            "brightness": brightness,
         }
 
     def close(self) -> None:

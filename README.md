@@ -13,6 +13,7 @@ A playful fullscreen desktop typing game where you steer the cursor with a singl
 ## Features
 
 - **Camera-Dimension Finger Tracking (`app/finger_mouse.py`):** Uses YCrCb + HSV skin segmentation (with automatic face exclusion) to track your raised fingertip inside an active camera frame zone and map it directly to screen coordinates and the OS mouse cursor.
+- **Auto-Brightness Calibration (`app/logic.py`, `app/finger_mouse.py`):** Before segmentation, each frame is normalized to a target mean luma (`brightness_target`, default 115) via clamped gamma — plus CLAHE on LAB lightness and median denoise on dark/bright frames — using a temporally smoothed luma estimate, so tracking stays solid in both dark and bright rooms. The live `DARK/NORMAL/BRIGHT luma … gamma …` readout is shown on the camera overlay; set `Config(auto_brightness=False)` to restore fixed-threshold detection.
 - **Hold-to-Click Indicator (`app/logic.py`, `app/window.py`):** Shows a live `TRACKING → HOLDING (n/12) → FINGER CLICK! → COOLDOWN` progress meter both in the app header and on the camera overlay.
 - **Integrated Side Camera & Focus Map (`app/window.py`):** Displays the live webcam feed, fingertip camera coordinates, mapped screen target, mouse position, and a real-time **Screen Focus Map** beside the fullscreen keyboard.
 - **Shuffling Chaos Keyboard & Word Challenges:** Every click or hold-click scrambles all 26 letter keys (`Shuffle Chaos ON` toggle) while tracking progress on challenge words (`CHAOS`, `FINGER`, `PYTHON`, `SCRAMBLE`, `HACKATHON`, `POINT`, `TRACK`).
@@ -94,7 +95,7 @@ All pure game, mapping, and state-machine logic lives in `app/logic.py` (no I/O)
 python -m pytest -v
 ```
 
-**Test Results:** 15 passed / 15 executed (`AC-01` through `AC-05` plus helper and Flask endpoint tests).
+**Test Results:** 28 passed / 28 executed (`AC-01` through `AC-06` plus helper, Flask endpoint, and Vercel tests).
 
 ## Project Structure
 

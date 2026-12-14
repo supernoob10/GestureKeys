@@ -29,6 +29,16 @@ class Config:
     finger_cooldown_frames: int = 12
     click_indicator_frames: int = 8
     min_hand_area: int = 1200
+    # Auto-brightness calibration: normalize each camera frame's mean luma
+    # toward ``brightness_target`` (gamma + CLAHE) before skin segmentation,
+    # so detection behaves the same in a dark room as in a bright one.
+    auto_brightness: bool = True
+    brightness_target: float = 115.0
+    brightness_smoothing: float = 0.10
+    gamma_min: float = 0.35
+    gamma_max: float = 2.8
+    dark_luma_threshold: float = 70.0
+    bright_luma_threshold: float = 170.0
 
 
 DEFAULT_CHALLENGE_WORDS: tuple[str, ...] = (
@@ -94,6 +104,50 @@ def summarize_chaos(total_chars: int, scrambled_chars: int) -> dict[str, int | f
         "total_chars": safe_total,
         "scrambled_chars": safe_scrambled,
         "chaos_percent": chaos_pct,
+    }
+
+
+def recommended_gamma(
+    mean_luma: float,
+    target: float = 115.0,
+    gamma_min: float = 0.35,
+    gamma_max: float = 2.8,
+) -> float:
+    """Gamma that moves a frame's mean luma toward ``target``.
+
+    Dark frames (mean luma below target) get gamma < 1, which brightens them;
+    bright frames get gamma > 1, which darkens them. The result is clamped to
+    ``[gamma_min, gamma_max]`` so near-black or near-white frames cannot
+    produce extreme corrections.
+    """
+    luma = min(max(float(mean_luma), 1.0), 254.0)
+    tgt = min(max(float(target), 1.0), 254.0)
+    lo = max(float(gamma_min), 0.05)
+    hi = max(float(gamma_max), lo)
+    gamma = math.log(tgt / 255.0) / math.log(luma / 255.0)
+    return min(max(gamma, lo), hi)
+
+
+def describe_brightness(mean_luma: float, config: Config | None = None) -> dict[str, object]:
+    """Classify a frame's mean luma and report the gamma auto-calibration would use."""
+    cfg = config or Config()
+    luma = float(mean_luma)
+    if luma < cfg.dark_luma_threshold:
+        band = "dark"
+    elif luma > cfg.bright_luma_threshold:
+        band = "bright"
+    else:
+        band = "normal"
+    return {
+        "band": band,
+        "mean_luma": luma,
+        "gamma": recommended_gamma(
+            luma,
+            target=cfg.brightness_target,
+            gamma_min=cfg.gamma_min,
+            gamma_max=cfg.gamma_max,
+        ),
+        "target": cfg.brightness_target,
     }
 
 

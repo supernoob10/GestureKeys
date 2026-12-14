@@ -15,17 +15,23 @@ import cv2
 import numpy as np
 import pytest
 
-from app.finger_mouse import detect_fingertip
+from app.finger_mouse import (
+    detect_fingertip,
+    frame_mean_luma,
+    normalize_frame_brightness,
+)
 from app.logic import (
     QWERTY_LETTERS,
     Config,
     camera_tracking_bounds,
     check_word_progress,
+    describe_brightness,
     describe_finger_indicator,
     hit_test_rect,
     map_finger_to_screen,
     process_key_input,
     randomize_char,
+    recommended_gamma,
     shuffle_keyboard_keys,
     smooth_cursor,
     summarize_chaos,
@@ -236,6 +242,91 @@ def test_ac05_window_indicator_embedded_camera_and_hit_test():
         assert win.click_count == 1
     finally:
         root.destroy()
+
+
+# ---- AC-06: Auto-Brightness Calibration (dark / bright camera frames) ----
+
+def _synthetic_hand_frame(bg, skin):
+    frame = np.full((480, 640, 3), bg, dtype=np.uint8)
+    cv2.rectangle(frame, (280, 220), (360, 360), skin, -1)
+    cv2.rectangle(frame, (310, 90), (332, 230), skin, -1)
+    return frame
+
+
+def _scale_frame(frame, factor):
+    return np.clip(frame.astype(np.float32) * factor, 0, 255).astype(np.uint8)
+
+
+def test_ac06_recommended_gamma_adapts_to_brightness():
+    # Dark frames need brightening (gamma < 1), bright frames darkening (gamma > 1).
+    assert recommended_gamma(20.0) < 0.8
+    assert recommended_gamma(115.0) == pytest.approx(1.0)
+    assert recommended_gamma(220.0) > 1.3
+    # Extreme luma values are clamped instead of exploding.
+    assert recommended_gamma(1.0) == pytest.approx(0.35)
+    assert recommended_gamma(254.0) == pytest.approx(2.8)
+
+    assert describe_brightness(20.0)["band"] == "dark"
+    assert describe_brightness(115.0)["band"] == "normal"
+    assert describe_brightness(220.0)["band"] == "bright"
+    assert describe_brightness(20.0)["gamma"] == pytest.approx(recommended_gamma(20.0))
+
+
+def test_ac06_normalize_frame_brightness_moves_mean_toward_target():
+    cfg = Config()
+    normal = _synthetic_hand_frame((30, 30, 30), (120, 155, 210))
+    dark = _scale_frame(normal, 0.25)
+    bright = _synthetic_hand_frame((200, 200, 200), (210, 235, 255))
+    dark_before = dark.copy()
+
+    dark_norm = normalize_frame_brightness(dark, config=cfg)
+    bright_norm = normalize_frame_brightness(bright, config=cfg)
+
+    assert frame_mean_luma(dark) < 30
+    assert frame_mean_luma(dark_norm) > frame_mean_luma(dark) + 40
+    assert abs(frame_mean_luma(dark_norm) - cfg.brightness_target) < abs(
+        frame_mean_luma(dark) - cfg.brightness_target
+    )
+    assert frame_mean_luma(bright_norm) < frame_mean_luma(bright)
+    assert dark_norm.shape == dark.shape and dark_norm.dtype == dark.dtype
+    assert np.array_equal(dark, dark_before)  # caller's frame is not mutated
+
+
+def test_ac06_dark_and_noisy_frames_detect_fingertip():
+    normal = _synthetic_hand_frame((30, 30, 30), (120, 155, 210))
+    dark = _scale_frame(normal, 0.25)
+    rng = np.random.default_rng(7)
+    noisy_dark = np.clip(
+        dark.astype(np.float32) + rng.normal(0, 6, dark.shape), 0, 255
+    ).astype(np.uint8)
+
+    for frame in (dark, noisy_dark):
+        reading = detect_fingertip(frame, face_cascade=None, min_hand_area=500)
+        assert reading is not None
+        tip_x, tip_y = reading.tip_px
+        assert 305 <= tip_x <= 337
+        assert 85 <= tip_y <= 105
+
+
+def test_ac06_bright_frame_still_detected():
+    bright = _synthetic_hand_frame((200, 200, 200), (210, 235, 255))
+    reading = detect_fingertip(bright, face_cascade=None, min_hand_area=500)
+    assert reading is not None
+    tip_x, tip_y = reading.tip_px
+    assert 305 <= tip_x <= 337
+    assert 85 <= tip_y <= 105
+
+
+def test_ac06_auto_brightness_can_be_disabled():
+    normal = _synthetic_hand_frame((30, 30, 30), (120, 155, 210))
+    dark = _scale_frame(normal, 0.25)
+    reading = detect_fingertip(
+        dark,
+        face_cascade=None,
+        min_hand_area=500,
+        config=Config(auto_brightness=False),
+    )
+    assert reading is None
 
 
 # ---- Legacy & helper unit tests ----

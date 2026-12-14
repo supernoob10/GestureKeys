@@ -34,6 +34,12 @@
 - **When** a finger is detected, held steady over a key, and triggers a click
 - **Then** `describe_finger_indicator`, the side-mounted live camera feed, and the window HUD display tracking (`TRACKING`), holding (`HOLDING`), and click flash (`CLICKED`) states while triggering the hovered button
 
+### AC-06: Auto-Brightness Calibration for Finger Detection
+
+- **Given** a fingertip in a camera frame whose mean luma is far below or above the target (dark room or bright room, including noisy low-light frames)
+- **When** `detect_fingertip` auto-calibrates frame brightness (gamma toward `Config.brightness_target`, CLAHE on LAB lightness and median denoise on dark/bright frames, with luma temporally smoothed by the tracker), or `Config(auto_brightness=False)` disables it
+- **Then** the fingertip is detected at the same position as in normal light, and disabling auto-brightness restores the original fixed-threshold behavior
+
 ## Out of Scope
 
 List features, functionalities, or improvements that your team intentionally will not implement during the Mini-Hackathon.
@@ -53,3 +59,4 @@ Use this section to track whether your acceptance criteria have been implemented
 | AC-03 | Yes | `test_ac03_keyboard_shuffles_on_click` | Yes |
 | AC-04 | Yes | `test_ac04_word_challenge_progress`, `test_ac04_word_completed_not_double_counted` | Yes |
 | AC-05 | Yes | `test_ac05_finger_indicator_states`, `test_ac05_window_indicator_embedded_camera_and_hit_test` | Yes |
+| AC-06 | Yes | `test_ac06_recommended_gamma_adapts_to_brightness`, `test_ac06_normalize_frame_brightness_moves_mean_toward_target`, `test_ac06_dark_and_noisy_frames_detect_fingertip`, `test_ac06_bright_frame_still_detected`, `test_ac06_auto_brightness_can_be_disabled` | Yes |
