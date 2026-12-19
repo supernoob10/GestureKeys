@@ -6,10 +6,9 @@
 
 ## Quick Orientation
 
-This repo is a team's **Mini Hackathon** entry: a working prototype for the
-problem in `PURPOSE.md`, verified against `SPEC.md`, documented in `README.md`,
-pitched in ≤5 slides. The six-stage workflow (Purpose → Spec → Plan → Build →
-Review → Pitch) is in [`docs/WORKFLOW.md`](docs/WORKFLOW.md).
+This repo is a finger-controlled chaos keyboard game: a working prototype for
+the problem in `PURPOSE.md`, verified against `SPEC.md`, and documented in
+`README.md`.
 
 Before making changes, read `PURPOSE.md`, `SPEC.md`, and `AGENTS.md`.
 
@@ -46,4 +45,4 @@ python -m app.main --web --port 5001
 - **Dependencies:** pin exact versions; never commit `.env`, keys, model
   weights, or large files.
 - **Agent rules:** read PURPOSE/SPEC first, challenge scope, review all
-  generated code, disclose AI usage in the README before submitting.
+  generated code, and disclose AI usage in the README.

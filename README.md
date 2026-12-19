@@ -105,17 +105,13 @@ python -m pytest -v
 │   ├── logic.py          # Pure functions & Config dataclass (no I/O)
 │   ├── finger_mouse.py   # OpenCV fingertip tracker & mouse controller
 │   ├── window.py         # Fullscreen Tkinter UI + embedded camera panel
-│   ├── eye_mouse.py      # Earlier eye-gaze prototype (kept for reference)
 │   └── main.py           # CLI entry point (desktop default, --web for Flask)
 ├── tests/
 │   └── test_app.py       # Automated pytest suite mapped to SPEC.md
-├── docs/                 # Hackathon workflow, prompting, and pitch guides
-├── templates/            # Project README template
 ├── AGENTS.md             # Canonical project conventions
 ├── CLAUDE.md             # Mirror of AGENTS.md
 ├── PURPOSE.md            # Problem, intended user, and purpose (<150 words)
 ├── SPEC.md               # Given/When/Then acceptance criteria & test matrix
-├── SUBMISSION-CHECKLIST.md
 ├── check_setup.py        # Environment & dependency verification script
 └── requirements.txt      # Pinned exact package versions
 ```

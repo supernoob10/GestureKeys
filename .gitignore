@@ -63,6 +63,22 @@ outputs/
 # ---- OS ----
 .DS_Store
 Thumbs.db
+ehthumbs.db
+ehthumbs_vista.db
 desktop.ini
 .vercel
 .env*
+# Keep env templates committable (the .env* rule above would swallow them)
+!.env.example
+!.env.sample
+
+# ---- Node / frontend build artifacts (e.g. in vercel/) ----
+node_modules/
+.next/
+out/
+.turbo/
+
+# ---- Logs, caches & coverage reports ----
+*.log
+.cache/
+coverage.xml

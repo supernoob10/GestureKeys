@@ -7,25 +7,20 @@
 
 ## Project Purpose
 
-This repository is a team's entry for the **Mini Hackathon**. The deliverable is
+This repository is a finger-controlled chaos keyboard game. The deliverable is
 a working prototype that solves the silly problem described in `PURPOSE.md`,
-verified against the acceptance criteria in `SPEC.md`, documented in `README.md`,
-and presented in ≤5 slides. You have hours, not weeks — scope accordingly.
+verified against the acceptance criteria in `SPEC.md`, and documented in
+`README.md`.
 
-## Hackathon Workflow
+## Workflow
 
-Work the six stages in order. Do not skip ahead to code before the spec exists.
-
-1. **Purpose** — fill in `PURPOSE.md` (under 150 words). Done when your team can
-   say who has the problem and why it is worth solving.
-2. **Spec** — fill in `SPEC.md`: 3–5 acceptance criteria in Given/When/Then.
-   Done when every criterion is testable by an automated test.
-3. **Plan** — ask your agent for an implementation plan mapped to the criteria.
-   Review it and challenge at least one suggestion before approving.
+1. **Purpose** — keep `PURPOSE.md` (under 150 words) current: who has the
+   problem and why it is worth solving.
+2. **Spec** — keep `SPEC.md`'s acceptance criteria in Given/When/Then form,
+   each testable by an automated test.
+3. **Plan** — map changes to the criteria before writing code.
 4. **Build** — one acceptance criterion at a time, test first, commit as you go.
 5. **Review** — have the code reviewed, fix important issues, finish `README.md`.
-6. **Pitch** — 2-minute pitch + 1-minute Q&A covering Problem, Solution, Demo,
-   Impact, Team (see `docs/PRESENTATION.md`).
 
 ## Tech Stack
 
@@ -44,7 +39,6 @@ GestureKeys/
 ├── README.md              # Project README
 ├── PURPOSE.md             # Deliverable: problem, user, why (<150 words)
 ├── SPEC.md                # Deliverable: 3–5 Given/When/Then criteria
-├── SUBMISSION-CHECKLIST.md
 ├── requirements.txt       # Pinned dependencies
 ├── check_setup.py         # Environment sanity check
 ├── app/                   # Your application
@@ -52,13 +46,8 @@ GestureKeys/
 │   ├── main.py            # CLI entry point (desktop default, --web for Flask)
 │   ├── logic.py           # Pure functions & Config: all decisions, no I/O
 │   ├── finger_mouse.py    # OpenCV fingertip tracker & mouse controller
-│   ├── window.py          # Fullscreen Tkinter UI + embedded camera panel
-│   └── eye_mouse.py       # Earlier eye-gaze prototype (kept for reference)
-├── tests/                 # pytest suite — must cover every AC
-└── docs/
-    ├── WORKFLOW.md        # The six stages in detail
-    ├── PROMPTING.md       # How to prompt your agent effectively
-    └── PRESENTATION.md    # 5-slide pitch guide
+│   └── window.py          # Fullscreen Tkinter UI + embedded camera panel
+└── tests/                 # pytest suite — must cover every AC
 ```
 
 Keep this layout in sync with the actual tree as the project grows.
@@ -138,4 +127,4 @@ reason and a plan for auth.
 - Record uncertainty under **Open Questions** in `SPEC.md` instead of inventing
   requirements.
 - Keep `README.md`, `SPEC.md`, and this file consistent when conventions change.
-- Disclose AI-tool usage in `README.md` → AI Usage Disclosure before submitting.
+- Disclose AI-tool usage in `README.md` → AI Usage Disclosure.
