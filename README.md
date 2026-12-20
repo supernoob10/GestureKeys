@@ -87,6 +87,22 @@ python -m app.main --web --port 5001
 
 Then open `http://127.0.0.1:5000` in your browser.
 
+## Custom Challenge Words
+
+You are not limited to the seven default words — play your own list:
+
+1. Edit `words.txt` in the project root. Put one word per line, or separate words with commas, spaces, or semicolons. Words are upper-cased and cleaned automatically.
+
+   ```text
+   PANCAKE
+   ROBOT, LASER; PIXEL
+   ```
+
+2. Launch the desktop app with `python -m app.main` — `words.txt` in the working directory is auto-loaded.
+3. To use a different file, run `python -m app.main --words my_words.txt`, or click **Load Words** inside the running app to pick a file at any time.
+
+For the web edition, edit `vercel/words.txt` (auto-loaded) or set `WORDS_FILE=/path/to/words.txt`; the active list is exposed at `GET /api/words`. Each round picks a random word from the list, avoiding an immediate repeat.
+
 ## Usage Instructions
 
 1. Run `python -m app.main` to open the fullscreen **Finger-Track Chaos Keyboard Challenge**.
