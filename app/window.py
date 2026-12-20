@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import random
 import tkinter as tk
-from tkinter import ttk
+from pathlib import Path
+from tkinter import filedialog, ttk
 
 import cv2
 import numpy as np
@@ -21,8 +22,10 @@ from .logic import (
     check_word_progress,
     describe_finger_indicator,
     hit_test_rect,
+    pick_challenge_word,
     shuffle_keyboard_keys,
 )
+from .words import load_challenge_words
 
 
 def frame_to_ppm_bytes(frame: np.ndarray, max_width: int = 382, max_height: int = 286) -> bytes:
@@ -50,15 +53,16 @@ class ChaosWindow:
         config: Config | None = None,
         rng: random.Random | None = None,
         fullscreen: bool = True,
+        challenge_words: tuple[str, ...] | None = None,
     ) -> None:
         self.root = root
         self.config = config or Config()
         self.rng = rng or random.Random()
         self.chaos_enabled = tk.BooleanVar(value=self.config.chaos_enabled)
         self.is_fullscreen = fullscreen
+        self.challenge_words = tuple(challenge_words) if challenge_words else DEFAULT_CHALLENGE_WORDS
 
-        self.word_index = 0
-        self.target_word = DEFAULT_CHALLENGE_WORDS[self.word_index]
+        self.target_word = pick_challenge_word(self.challenge_words, rng=self.rng)
         self.typed_text = ""
         self.click_count = 0
         self.words_completed = 0
@@ -227,6 +231,24 @@ class ChaosWindow:
             "#7ef29d",
         )
         self.finger_btn.pack(side=tk.LEFT, padx=(16, 8))
+
+        load_words_btn = self._register_button(
+            tk.Button(
+                controls,
+                text="Load Words",
+                command=self.load_words_from_file,
+                font=("Segoe UI", 11, "bold"),
+                fg="#f5f7ff",
+                bg="#2b3347",
+                activebackground="#3b82f6",
+                relief=tk.FLAT,
+                padx=14,
+                pady=6,
+                cursor="hand2",
+            ),
+            "#2b3347",
+        )
+        load_words_btn.pack(side=tk.LEFT, padx=(0, 8))
 
         next_btn = self._register_button(
             tk.Button(
@@ -679,12 +701,36 @@ class ChaosWindow:
         self._refresh_challenge()
 
     def next_word(self) -> None:
-        self.word_index = (self.word_index + 1) % len(DEFAULT_CHALLENGE_WORDS)
-        self.target_word = DEFAULT_CHALLENGE_WORDS[self.word_index]
+        self.target_word = pick_challenge_word(
+            self.challenge_words, rng=self.rng, avoid=self.target_word
+        )
         self.typed_text = ""
         self.word_awarded = False
         self.status_var.set(f"New challenge word: {self.target_word}")
         self._refresh_challenge()
+
+    def load_words_from_file(self, path: str | Path | None = None) -> bool:
+        """Load challenge words from a text file and restart the challenge."""
+        if path is None:
+            path = filedialog.askopenfilename(
+                title="Load challenge words",
+                filetypes=[("Text files", "*.txt"), ("All files", "*.*")],
+            )
+            if not path:
+                return False
+        try:
+            words = load_challenge_words(path)
+        except OSError as exc:
+            self.status_var.set(f"Could not load words: {exc}")
+            return False
+
+        self.challenge_words = words
+        self.target_word = pick_challenge_word(words, rng=self.rng)
+        self.typed_text = ""
+        self.word_awarded = False
+        self.status_var.set(f"Loaded {len(words)} challenge word(s) from {Path(path).name}")
+        self._refresh_challenge()
+        return True
 
     def clear_text(self) -> None:
         """Clear typed text and reset click counter."""
@@ -772,10 +818,13 @@ class ChaosWindow:
         self.root.destroy()
 
 
-def launch_window(config: Config | None = None) -> None:
+def launch_window(
+    config: Config | None = None,
+    challenge_words: tuple[str, ...] | None = None,
+) -> None:
     """Create and run the fullscreen Finger-Track Chaos Keyboard Challenge window."""
     root = tk.Tk()
-    ChaosWindow(root, config=config, fullscreen=True)
+    ChaosWindow(root, config=config, fullscreen=True, challenge_words=challenge_words)
     root.mainloop()
 
 

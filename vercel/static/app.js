@@ -28,7 +28,6 @@
   const ROW_SIZES = [10, 9, 7];
 
   const state = {
-    wordIndex: 0,
     targetWord: CHALLENGE_WORDS[0],
     typedText: "",
     clickCount: 0,
@@ -207,6 +206,13 @@
     updateTimerDisplay();
   }
 
+  function pickChallengeWord(words, avoid) {
+    const pool = words.filter((w) => w !== avoid);
+    const choices = pool.length ? pool : words;
+    if (!choices.length) return "";
+    return choices[Math.floor(Math.random() * choices.length)];
+  }
+
   function shuffleArray(items) {
     const copy = [...items];
     for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -357,8 +363,7 @@
       clearTimeout(state.autoNextTimeoutId);
       state.autoNextTimeoutId = null;
     }
-    state.wordIndex = (state.wordIndex + 1) % CHALLENGE_WORDS.length;
-    state.targetWord = CHALLENGE_WORDS[state.wordIndex];
+    state.targetWord = pickChallengeWord(CHALLENGE_WORDS, state.targetWord);
     state.typedText = "";
     state.wordAwarded = false;
     resetWordTimer();
@@ -1208,6 +1213,7 @@
   });
 
   // Initial render
+  state.targetWord = pickChallengeWord(CHALLENGE_WORDS, null);
   buildKeyboard();
   refreshChallenge();
   updateTimerDisplay();

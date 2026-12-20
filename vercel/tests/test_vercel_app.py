@@ -20,12 +20,15 @@ VERCEL_DIR = Path(__file__).resolve().parent.parent
 if str(VERCEL_DIR) not in sys.path:
     sys.path.insert(0, str(VERCEL_DIR))
 
-from web_app import create_app  # noqa: E402
+from web_app import create_app, resolve_challenge_words  # noqa: E402
 from logic import (  # noqa: E402
+    DEFAULT_CHALLENGE_WORDS,
     QWERTY_LETTERS,
     Config,
     check_word_progress,
     map_finger_to_screen,
+    parse_challenge_words,
+    pick_challenge_word,
     shuffle_keyboard_keys,
     update_dwell_click_detector,
 )
@@ -117,6 +120,37 @@ def test_shuffle_and_progress_endpoints(client):
         "matched_prefix": 5,
         "completed": True,
     }
+
+
+def test_parse_challenge_words_and_random_pick():
+    assert parse_challenge_words("alpha, BETA; beta gamma") == ("ALPHA", "BETA", "GAMMA")
+    assert parse_challenge_words("!!!") == DEFAULT_CHALLENGE_WORDS
+
+    assert pick_challenge_word(("A", "B"), rng=random.Random(1), avoid="A") == "B"
+    assert pick_challenge_word((), rng=random.Random(1)) == ""
+
+
+def test_words_file_overrides_challenge_words(tmp_path, monkeypatch):
+    words_file = tmp_path / "words.txt"
+    words_file.write_text("CUSTOM\nWORDS\n", encoding="utf-8")
+
+    monkeypatch.setenv("WORDS_FILE", str(words_file))
+    assert resolve_challenge_words() == ("CUSTOM", "WORDS")
+
+    monkeypatch.setenv("WORDS_FILE", str(tmp_path / "missing.txt"))
+    assert resolve_challenge_words() == DEFAULT_CHALLENGE_WORDS
+
+    monkeypatch.delenv("WORDS_FILE")
+    assert resolve_challenge_words() == DEFAULT_CHALLENGE_WORDS
+
+
+def test_words_endpoint_and_initial_state(client):
+    resp = client.get("/api/words")
+    assert resp.status_code == 200
+    assert resp.get_json()["words"] == list(DEFAULT_CHALLENGE_WORDS)
+
+    page = client.get("/")
+    assert b"challengeWords" in page.data
 
 
 def test_pure_logic_functions():

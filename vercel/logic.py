@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 import string
 from dataclasses import asdict, dataclass
 
@@ -45,6 +46,44 @@ DEFAULT_CHALLENGE_WORDS: tuple[str, ...] = (
 )
 
 QWERTY_LETTERS: tuple[str, ...] = tuple("QWERTYUIOPASDFGHJKLZXCVBNM")
+
+WORD_SEPARATORS = re.compile(r"[\s,;]+")
+
+
+def parse_challenge_words(
+    raw_text: str,
+    fallback: tuple[str, ...] = DEFAULT_CHALLENGE_WORDS,
+    max_word_length: int = 24,
+) -> tuple[str, ...]:
+    """Turn free-form text into a list of playable challenge words.
+
+    Tokens are split on whitespace, commas, and semicolons, then upper-cased
+    and reduced to ASCII letters. Empty, over-long, and duplicate tokens are
+    dropped while order is preserved. Falls back to ``fallback`` when no
+    usable word remains.
+    """
+    words: list[str] = []
+    seen: set[str] = set()
+    for token in WORD_SEPARATORS.split(raw_text or ""):
+        word = "".join(ch for ch in token.upper() if ch.isascii() and ch.isalpha())
+        if not word or len(word) > max_word_length or word in seen:
+            continue
+        seen.add(word)
+        words.append(word)
+    return tuple(words) if words else tuple(fallback)
+
+
+def pick_challenge_word(
+    words: tuple[str, ...] | list[str],
+    rng: random.Random | None = None,
+    avoid: str | None = None,
+) -> str:
+    """Pick a random challenge word, avoiding an immediate repeat when possible."""
+    pool = [w for w in words if w != avoid] or list(words)
+    if not pool:
+        return ""
+    generator = rng or random
+    return generator.choice(pool)
 
 
 def randomize_char(

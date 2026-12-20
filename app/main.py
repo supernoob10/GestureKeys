@@ -9,6 +9,7 @@ Run from the repository root:
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 from flask import Flask, jsonify, render_template_string, request
 
@@ -75,6 +76,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5000)
     parser.add_argument("--web", action="store_true", help="Run the Flask web companion instead of the desktop window")
+    parser.add_argument(
+        "--words",
+        metavar="FILE",
+        help="Load challenge words from a text file (one word per line, or comma/space separated)",
+    )
     return parser.parse_args()
 
 
@@ -82,10 +88,24 @@ def main() -> None:
     args = parse_args()
     if args.web:
         create_app().run(host=args.host, port=args.port, debug=True)
-    else:
-        from .window import launch_window
+        return
 
-        launch_window()
+    from .words import DEFAULT_WORDS_FILENAME, load_challenge_words
+
+    words_path = args.words
+    if words_path is None and Path(DEFAULT_WORDS_FILENAME).is_file():
+        words_path = DEFAULT_WORDS_FILENAME
+
+    challenge_words = None
+    if words_path:
+        try:
+            challenge_words = load_challenge_words(words_path)
+        except OSError as exc:
+            raise SystemExit(f"Could not read words file '{words_path}': {exc}")
+
+    from .window import launch_window
+
+    launch_window(challenge_words=challenge_words)
 
 
 if __name__ == "__main__":

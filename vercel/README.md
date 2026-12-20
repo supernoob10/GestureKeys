@@ -38,11 +38,22 @@ Open `http://127.0.0.1:5000` in your browser.
 
 > **Note:** Browser webcam access (`getUserMedia`) works on `http://127.0.0.1` / `localhost` locally and automatically over `https://` when deployed to Vercel. You can also play anytime using mouse clicks, touch, or your physical keyboard.
 
+## Custom Challenge Words
+
+Edit `vercel/words.txt` (one word per line, or comma/space/semicolon separated) — it is loaded automatically at startup. On a deployed instance you can instead point `WORDS_FILE` at another readable path:
+
+```bash
+WORDS_FILE=/path/to/my_words.txt python web_app.py
+```
+
+The active list is also exposed at `GET /api/words`, and each round picks a random word from it.
+
 ## Files
 
 - `api/index.py` — Vercel Python serverless entrypoint exporting `app`
 - `web_app.py` — Flask app factory (`create_app`) and local dev server
-- `logic.py` — Pure Python challenge, shuffling, and mapping logic
+- `logic.py` — Pure Python challenge, shuffling, word parsing, and mapping logic
+- `words.txt` — Editable challenge word list (auto-loaded; `WORDS_FILE` overrides)
 - `templates/index.html` — Web UI template
 - `static/styles.css` — Dark-mode styling matching the desktop app
 - `static/app.js` — Client-side webcam finger tracker (YCrCb+HSV skin or bright pointer), dwell-click detector, virtual finger cursor, shuffling keyboard, and radar focus map

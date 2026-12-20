@@ -16,7 +16,8 @@ A playful fullscreen desktop typing game where you steer the cursor with a singl
 - **Auto-Brightness Calibration (`app/logic.py`, `app/finger_mouse.py`):** Before segmentation, each frame is normalized to a target mean luma (`brightness_target`, default 115) via clamped gamma — plus CLAHE on LAB lightness and median denoise on dark/bright frames — using a temporally smoothed luma estimate, so tracking stays solid in both dark and bright rooms. The live `DARK/NORMAL/BRIGHT luma … gamma …` readout is shown on the camera overlay; set `Config(auto_brightness=False)` to restore fixed-threshold detection.
 - **Hold-to-Click Indicator (`app/logic.py`, `app/window.py`):** Shows a live `TRACKING → HOLDING (n/12) → FINGER CLICK! → COOLDOWN` progress meter both in the app header and on the camera overlay.
 - **Integrated Side Camera & Focus Map (`app/window.py`):** Displays the live webcam feed, fingertip camera coordinates, mapped screen target, mouse position, and a real-time **Screen Focus Map** beside the fullscreen keyboard.
-- **Shuffling Chaos Keyboard & Word Challenges:** Every click or hold-click scrambles all 26 letter keys (`Shuffle Chaos ON` toggle) while tracking progress on challenge words (`CHAOS`, `FINGER`, `PYTHON`, `SCRAMBLE`, `HACKATHON`, `POINT`, `TRACK`).
+- **Shuffling Chaos Keyboard & Word Challenges:** Every click or hold-click scrambles all 26 letter keys (`Shuffle Chaos ON` toggle) while tracking progress on challenge words (`CHAOS`, `FINGER`, `PYTHON`, `SCRAMBLE`, `HACKATHON`, `POINT`, `TRACK`), picking a random word each round.
+- **Custom Word Lists (`words.txt`, `app/words.py`):** Edit the bundled `words.txt` (one word per line, or comma/space separated) to play your own words. The desktop app auto-loads it from the working directory, accepts `--words FILE`, and has an in-app **Load Words** button; the web edition reads `vercel/words.txt` or the `WORDS_FILE` environment variable.
 - **Flask Web Companion (`app/main.py --web`):** Optional local web server (`http://127.0.0.1:5000`) providing a letter-scrambling companion API (`/api/chaos`, `/api/stats`).
 
 ## Technologies Used
@@ -60,6 +61,14 @@ python check_setup.py
 python -m app.main
 ```
 
+The app auto-loads `words.txt` from the current directory when present. To use a different list:
+
+```bash
+python -m app.main --words my_words.txt
+```
+
+You can also edit `words.txt` and click **Load Words** inside the running app to switch lists without restarting.
+
 *(Equivalent: `python -m app.window`)*
 
 ### 2. Launch the Standalone Finger Tracker Window (Optional)
@@ -95,7 +104,7 @@ All pure game, mapping, and state-machine logic lives in `app/logic.py` (no I/O)
 python -m pytest -v
 ```
 
-**Test Results:** 28 passed / 28 executed (`AC-01` through `AC-06` plus helper, Flask endpoint, and Vercel tests).
+**Test Results:** 36 passed / 36 executed (`AC-01` through `AC-07` plus helper, Flask endpoint, and Vercel tests).
 
 ## Project Structure
 
@@ -103,6 +112,7 @@ python -m pytest -v
 ├── app/
 │   ├── __init__.py
 │   ├── logic.py          # Pure functions & Config dataclass (no I/O)
+│   ├── words.py          # Text-file challenge-word loader (I/O layer)
 │   ├── finger_mouse.py   # OpenCV fingertip tracker & mouse controller
 │   ├── window.py         # Fullscreen Tkinter UI + embedded camera panel
 │   └── main.py           # CLI entry point (desktop default, --web for Flask)
@@ -112,6 +122,7 @@ python -m pytest -v
 ├── CLAUDE.md             # Mirror of AGENTS.md
 ├── PURPOSE.md            # Problem, intended user, and purpose (<150 words)
 ├── SPEC.md               # Given/When/Then acceptance criteria & test matrix
+├── words.txt             # Editable challenge word list (one word per line)
 ├── check_setup.py        # Environment & dependency verification script
 └── requirements.txt      # Pinned exact package versions
 ```

@@ -21,6 +21,7 @@ from app.finger_mouse import (
     normalize_frame_brightness,
 )
 from app.logic import (
+    DEFAULT_CHALLENGE_WORDS,
     QWERTY_LETTERS,
     Config,
     camera_tracking_bounds,
@@ -29,6 +30,8 @@ from app.logic import (
     describe_finger_indicator,
     hit_test_rect,
     map_finger_to_screen,
+    parse_challenge_words,
+    pick_challenge_word,
     process_key_input,
     randomize_char,
     recommended_gamma,
@@ -39,6 +42,7 @@ from app.logic import (
 )
 from app.main import create_app
 from app.window import ChaosWindow, frame_to_ppm_bytes
+from app.words import DEFAULT_WORDS_FILENAME, load_challenge_words
 
 
 # ---- AC-01: Camera-Dimension Finger-to-Screen Mapping ----
@@ -155,7 +159,12 @@ def test_ac04_word_completed_not_double_counted():
 
     root.withdraw()
     try:
-        win = ChaosWindow(root, config=Config(chaos_enabled=False), fullscreen=False)
+        win = ChaosWindow(
+            root,
+            config=Config(chaos_enabled=False),
+            fullscreen=False,
+            challenge_words=("CHAOS",),
+        )
         win.chaos_enabled.set(False)
         for ch in "CHAOS":
             idx = win.key_order.index(ch)
@@ -327,6 +336,83 @@ def test_ac06_auto_brightness_can_be_disabled():
         config=Config(auto_brightness=False),
     )
     assert reading is None
+
+
+# ---- AC-07: Custom Challenge Words From a Text File ----
+
+def test_ac07_parse_challenge_words_normalizes_and_filters():
+    assert parse_challenge_words("chaos, FINGER\n\n python; PyThOn 123 x! ") == (
+        "CHAOS",
+        "FINGER",
+        "PYTHON",
+        "X",
+    )
+    assert parse_challenge_words("a A b") == ("A", "B")
+    assert parse_challenge_words("!!!  ,;", fallback=("FALL", "BACK")) == ("FALL", "BACK")
+    assert parse_challenge_words("ok " + "z" * 30, fallback=("FB",)) == ("OK",)
+
+
+def test_ac07_load_challenge_words_from_text_file(tmp_path):
+    words_file = tmp_path / "words.txt"
+    words_file.write_text("alpha\nbeta, GAMMA\n", encoding="utf-8")
+
+    assert load_challenge_words(words_file) == ("ALPHA", "BETA", "GAMMA")
+    assert load_challenge_words(None) == DEFAULT_CHALLENGE_WORDS
+    with pytest.raises(OSError):
+        load_challenge_words(tmp_path / "missing.txt")
+
+
+def test_ac07_pick_challenge_word_is_random_and_avoids_repeat():
+    rng = random.Random(1)
+    picks = [pick_challenge_word(("A", "B", "C"), rng=rng) for _ in range(20)]
+
+    assert set(picks) <= {"A", "B", "C"}
+    assert len(set(picks)) > 1
+    assert pick_challenge_word(("A", "B", "C"), rng=random.Random(5), avoid="A") in {"B", "C"}
+    assert pick_challenge_word(("A",), rng=random.Random(5), avoid="A") == "A"
+    assert pick_challenge_word((), rng=random.Random(5)) == ""
+
+
+def test_ac07_window_loads_custom_words_from_file(tmp_path):
+    words_file = tmp_path / "custom.txt"
+    words_file.write_text("ONE TWO THREE", encoding="utf-8")
+
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("Tk display not available in headless environment")
+
+    root.withdraw()
+    try:
+        win = ChaosWindow(
+            root,
+            rng=random.Random(3),
+            fullscreen=False,
+            challenge_words=("ONLY",),
+        )
+        assert win.challenge_words == ("ONLY",)
+        assert win.target_word == "ONLY"
+
+        assert win.load_words_from_file(words_file) is True
+        assert win.challenge_words == ("ONE", "TWO", "THREE")
+        assert win.target_word in win.challenge_words
+
+        previous = win.target_word
+        win.next_word()
+        assert win.target_word in win.challenge_words
+        assert win.target_word != previous
+
+        assert win.load_words_from_file(tmp_path / "missing.txt") is False
+    finally:
+        root.destroy()
+
+
+def test_ac07_default_words_file_is_shipped():
+    from pathlib import Path
+
+    root_words = Path(__file__).resolve().parent.parent / DEFAULT_WORDS_FILENAME
+    assert root_words.is_file()
+    assert load_challenge_words(root_words) == DEFAULT_CHALLENGE_WORDS
 
 
 # ---- Legacy & helper unit tests ----

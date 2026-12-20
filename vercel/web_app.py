@@ -17,12 +17,33 @@ from logic import (
     QWERTY_LETTERS,
     Config,
     check_word_progress,
+    parse_challenge_words,
     process_key_input,
     shuffle_keyboard_keys,
     summarize_chaos,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
+DEFAULT_WORDS_FILENAME = "words.txt"
+
+
+def resolve_challenge_words() -> tuple[str, ...]:
+    """Load challenge words from ``WORDS_FILE`` or ``words.txt`` next to this module.
+
+    Falls back to ``DEFAULT_CHALLENGE_WORDS`` when no file is configured, the
+    file is unreadable, or it contains no usable words.
+    """
+    path = os.environ.get("WORDS_FILE")
+    if not path:
+        candidate = BASE_DIR / DEFAULT_WORDS_FILENAME
+        path = str(candidate) if candidate.is_file() else None
+    if not path:
+        return DEFAULT_CHALLENGE_WORDS
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return DEFAULT_CHALLENGE_WORDS
+    return parse_challenge_words(text)
 
 
 def create_app(config: Config | None = None) -> Flask:
@@ -34,6 +55,7 @@ def create_app(config: Config | None = None) -> Flask:
         static_url_path="/static",
     )
     cfg = config or Config()
+    challenge_words = resolve_challenge_words()
     counts = {"total": 0, "scrambled": 0}
 
     @app.get("/")
@@ -41,10 +63,14 @@ def create_app(config: Config | None = None) -> Flask:
     def index():
         return render_template(
             "index.html",
-            challenge_words=list(DEFAULT_CHALLENGE_WORDS),
+            challenge_words=list(challenge_words),
             qwerty_letters=list(QWERTY_LETTERS),
             config=cfg.to_dict(),
         )
+
+    @app.get("/api/words")
+    def words():
+        return jsonify({"words": list(challenge_words)})
 
     @app.get("/api/health")
     def health():
@@ -90,7 +116,7 @@ def create_app(config: Config | None = None) -> Flask:
     def progress():
         data = request.get_json(silent=True) or {}
         typed = str(data.get("typed_text", ""))
-        target = str(data.get("target_word", DEFAULT_CHALLENGE_WORDS[0]))
+        target = str(data.get("target_word", challenge_words[0]))
         return jsonify(check_word_progress(typed, target))
 
     @app.route("/api/stats", methods=["GET", "POST"])
